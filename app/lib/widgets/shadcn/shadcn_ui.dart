@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../nexus_loader.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -1521,8 +1522,8 @@ class NexusLoadingState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const NexusIllustration(kind: NexusIllo.loading, size: 150),
-            const SizedBox(height: 8),
+            const NexusLoader(size: 76),
+            const SizedBox(height: 20),
             Text(
               title,
               textAlign: TextAlign.center,

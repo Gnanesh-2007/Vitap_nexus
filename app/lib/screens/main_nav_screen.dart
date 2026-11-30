@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/liquid_capsule.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -150,19 +151,12 @@ class _MainNavScreenState extends State<MainNavScreen> {
           double leftOf(int i) => i <= sel ? i * otherW : i * otherW + (selW - otherW);
           return Stack(
             children: [
-              // The capsule slides under the active tab.
-              AnimatedPositioned(
-                duration: dur,
-                curve: curve,
-                left: sel * otherW,
-                width: selW,
-                top: 0,
-                bottom: 0,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(26),
-                    gradient: LinearGradient(colors: [accent, Color.lerp(accent, const Color(0xFFFF6FA8), 0.55)!]),
-                  ),
+              // The capsule moves like a drop of liquid under the active tab.
+              Positioned.fill(
+                child: LiquidCapsule(
+                  left: sel * otherW,
+                  width: selW,
+                  colors: [accent, Color.lerp(accent, const Color(0xFFFF6FA8), 0.55)!],
                 ),
               ),
               for (var i = 0; i < n; i++)

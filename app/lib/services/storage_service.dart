@@ -119,6 +119,9 @@ class StorageService {
   static Future<void> initCache([String? username]) async {
     try {
       _prefs = await SharedPreferences.getInstance();
+      calmMode.value = _prefs!.getBool('calm_mode') ?? false;
+      secretUnlocked.value = _prefs!.getBool('secret_unlocked') ?? false;
+      nebulaEnergy.value = _prefs!.getDouble('nebula_energy') ?? 0.5;
 
       final creds = await getCredentials();
       final targetUser = (username ?? creds['username'] ?? _currentUsername)?.toUpperCase().trim();
@@ -1024,6 +1027,30 @@ class StorageService {
 
   /// Bumped whenever the chosen avatar changes, so screens showing it can refresh.
   static final ValueNotifier<int> avatarChanged = ValueNotifier<int>(0);
+
+  /// Calm mode turns off the moving shader backgrounds (saves battery on older phones).
+  static final ValueNotifier<bool> calmMode = ValueNotifier<bool>(false);
+
+  /// Set once the hidden gesture has been found; unlocks the secret theme and the Lab.
+  static final ValueNotifier<bool> secretUnlocked = ValueNotifier<bool>(false);
+
+  /// How lively the nebula is, 0..1 (set from the Lab).
+  static final ValueNotifier<double> nebulaEnergy = ValueNotifier<double>(0.5);
+
+  static Future<void> setCalmMode(bool on) async {
+    calmMode.value = on;
+    await (await _getPrefs()).setBool('calm_mode', on);
+  }
+
+  static Future<void> setSecretUnlocked(bool on) async {
+    secretUnlocked.value = on;
+    await (await _getPrefs()).setBool('secret_unlocked', on);
+  }
+
+  static Future<void> setNebulaEnergy(double v) async {
+    nebulaEnergy.value = v.clamp(0.0, 1.0);
+    await (await _getPrefs()).setDouble('nebula_energy', nebulaEnergy.value);
+  }
 
   static String? getCustomAvatarPathSync() {
     return _prefs?.getString(_keyCustomAvatarPath);

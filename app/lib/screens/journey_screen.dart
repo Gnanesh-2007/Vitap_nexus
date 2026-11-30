@@ -17,6 +17,7 @@ import '../providers/vtop_providers.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/academic_report.dart';
+import 'goal_screen.dart';
 import '../widgets/auth/auth_kit.dart';
 import '../widgets/sheet_kit.dart';
 
@@ -251,6 +252,8 @@ class _JourneyScreenState extends ConsumerState<JourneyScreen> {
       children: [
         btn(Icons.arrow_back_rounded, 'Back', () => Navigator.of(context).maybePop()),
         const Spacer(),
+        btn(Icons.flag_outlined, 'Plan your CGPA', ready ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => GoalScreen(initialData: widget.initialData))) : null),
+        const SizedBox(width: 8),
         btn(_edit ? Icons.edit_off_rounded : Icons.tune_rounded, _edit ? 'Finish editing' : 'Try different grades', ready ? _toggleEdit : null, active: _edit),
         const SizedBox(width: 8),
         btn(Icons.print_outlined, 'Print or save as PDF', ready ? () => _exportPdf(report) : null),

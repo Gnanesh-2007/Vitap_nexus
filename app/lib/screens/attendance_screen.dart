@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/day_wise_view.dart';
 import '../widgets/nexus_segmented.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1457,115 +1458,8 @@ class _AttendanceDetailModalState extends ConsumerState<_AttendanceDetailModal>
             });
             await _dayWiseFuture;
           },
-          child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Day-wise Attendance',
-                  style: GoogleFonts.dmSans(fontSize: 15, fontWeight: FontWeight.bold, color: _ink),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: _soft,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: _line),
-                      ),
-                      child: Text(
-                        '${list.length} Sessions',
-                        style: GoogleFonts.bricolageGrotesque(fontSize: 11, fontWeight: FontWeight.w700, color: _muted),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: _surface,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: _line),
-                      ),
-                      child: IconButton(
-                        visualDensity: VisualDensity.compact,
-                        iconSize: 18,
-                        tooltip: 'Refresh Day-wise Records',
-                        icon: Icon(Icons.refresh_rounded, color: _navy),
-                        onPressed: () {
-                          HapticFeedback.selectionClick();
-                          setState(() {
-                            _dayWiseFuture = _fetchDayWiseData(forceRefresh: true);
-                          });
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Container(
-              decoration: BoxDecoration(
-                color: _soft,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _line),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: DataTable(
-                  horizontalMargin: 12,
-                  columnSpacing: 10,
-                  headingRowColor: WidgetStateProperty.all(_surface),
-                  headingTextStyle: GoogleFonts.bricolageGrotesque(fontSize: 10, fontWeight: FontWeight.w800, color: _muted),
-                  columns: const [
-                    DataColumn(label: Text('SNo.')),
-                    DataColumn(label: Text('Date')),
-                    DataColumn(label: Text('Day / Time')),
-                    DataColumn(label: Text('Status')),
-                  ],
-                  rows: list.asMap().entries.map((entry) {
-                    final item = entry.value as Map<String, dynamic>;
-                    final status = (item['status'] ?? item['attendance_status'] ?? 'Present').toString();
-                    final isPresent = status.toLowerCase().contains('present');
-                    final isOd = status.toLowerCase().contains('duty') || status.toLowerCase() == 'od';
-                    final date = (item['date'] ?? item['attendance_date'] ?? '-').toString();
-                    final slot = (item['slot'] ?? '').toString();
-                    final dayTime = (item['day_time'] ?? item['day_and_timing'] ?? item['time'] ?? '').toString();
-                    final timeDisplay = dayTime.isNotEmpty ? (slot.isNotEmpty ? '$slot • $dayTime' : dayTime) : (slot.isNotEmpty ? slot : '-');
-
-                    final Color statusColor = isPresent ? _green : (isOd ? _orange : _red);
-
-                    return DataRow(
-                      cells: [
-                        DataCell(Text('${entry.key + 1}', style: GoogleFonts.bricolageGrotesque(fontSize: 11, color: _muted, fontWeight: FontWeight.w700))),
-                        DataCell(Text(date, style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w600, color: _ink))),
-                        DataCell(Text(timeDisplay, style: GoogleFonts.dmSans(fontSize: 11, color: _inkSoft))),
-                        DataCell(
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: statusColor.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: statusColor.withValues(alpha: 0.4)),
-                            ),
-                            child: Text(
-                              isPresent ? 'Present' : (isOd ? 'On Duty' : 'Absent'),
-                              style: GoogleFonts.dmSans(fontSize: 10.5, fontWeight: FontWeight.w700, color: statusColor),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
+          child: DayWiseView(rows: list),
+        );
       },
     );
   }

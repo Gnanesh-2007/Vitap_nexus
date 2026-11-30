@@ -15,6 +15,7 @@ import '../widgets/auth/auth_kit.dart';
 import '../widgets/otp_listener.dart';
 import 'main_nav_screen.dart';
 import 'onboarding_screen.dart';
+import 'semester_selection_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -126,13 +127,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       isInitialLogin: true,
     );
     if (!mounted) return;
-    if (verified && ref.read(authProvider).isAuthenticated) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => const MainNavScreen(),
-        ),
-      );
+    final after = ref.read(authProvider);
+    if (verified && (after.isAuthenticated || after.pickSemester)) {
+      _enterApp();
     }
+  }
+
+  /// After a sign-in: the semester picker when there is a choice, otherwise straight in.
+  void _enterApp() {
+    final a = ref.read(authProvider);
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => a.pickSemester
+            ? SemesterSelectionScreen(registrationNumber: a.username ?? '', password: a.password ?? '')
+            : const MainNavScreen(),
+      ),
+    );
   }
 
   void _onFocusChange() {
@@ -181,11 +191,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     }
 
     if (success) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => const MainNavScreen(),
-        ),
-      );
+      _enterApp();
     } else {
       final rawError = authState.errorMessage;
       final error = ErrorFormatter.cleanRawMessage(

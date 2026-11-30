@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -15,12 +17,16 @@ import '../theme/app_theme.dart';
 import '../utils/today_logic.dart';
 import '../utils/vtop_helpers.dart';
 import '../widgets/character_badge.dart';
+import '../widgets/nebula_background.dart';
+import '../widgets/motion/nexus_motion.dart';
+import '../widgets/tilt_card.dart';
 import 'academic_calendar_screen.dart';
 import 'assignments_screen.dart';
 import 'biometric_screen.dart';
 import 'cgpa_calculator_screen.dart';
 import 'courses_screen.dart';
 import 'faculty_screen.dart';
+import 'goal_screen.dart';
 import 'grades_screen.dart';
 import 'mentor_screen.dart';
 import 'outings_screen.dart';
@@ -39,6 +45,7 @@ class TodayScreen extends ConsumerStatefulWidget {
 
 class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingObserver {
   final ValueNotifier<DateTime> _now = ValueNotifier(DateTime.now());
+  final ValueNotifier<int> _poof = ValueNotifier(0);
   Timer? _timer;
 
   @override
@@ -63,6 +70,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingOb
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _now.dispose();
+    _poof.dispose();
     super.dispose();
   }
 
@@ -116,7 +124,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingOb
       backgroundColor: p.paper,
       body: SafeArea(
         bottom: false,
-        child: RefreshIndicator(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: RefreshIndicator(
           onRefresh: () async {
             try {
               await ref.read(dashboardProvider.notifier).syncAll(isUserInitiated: true);
@@ -127,6 +138,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingOb
               ref.invalidate(gradesProvider);
               ref.invalidate(examScheduleProvider);
             } catch (_) {}
+            HapticFeedback.mediumImpact();
+            _poof.value++; // a shadow clone pops in a puff of smoke
           },
           child: ValueListenableBuilder<DateTime>(
             valueListenable: _now,
@@ -154,6 +167,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingOb
                   items: [
                     _Tile('Exams', Icons.event_note_rounded, const Color(0xFFFF7A59), () => widget.onNavigateTab?.call(4)),
                     _Tile('Grades', Icons.auto_graph_rounded, const Color(0xFF6C63FF), () => _push(GradesScreen(initialData: data['grade_history'] as Map<String, dynamic>?))),
+                    _Tile('Goals', Icons.flag_rounded, const Color(0xFFF97316), () => _push(GoalScreen(initialData: data['grade_history'] as Map<String, dynamic>?))),
                     _Tile('Courses', Icons.auto_stories_rounded, const Color(0xFF19B5A5), () => _push(const CoursesScreen())),
                     _Tile('Assignments', Icons.task_alt_rounded, const Color(0xFFF5A524), () => _push(const AssignmentsScreen())),
                     _Tile('Calendar', Icons.calendar_month_rounded, const Color(0xFFE0568B), () => _push(const AcademicCalendarScreen())),
@@ -184,6 +198,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingOb
               );
             },
           ),
+        ),
+            ),
+            Positioned(
+              top: 0,
+              right: -6,
+              child: IgnorePointer(child: _Poof(trigger: _poof)),
+            ),
+          ],
         ),
       ),
     );
@@ -322,6 +344,15 @@ class _AvatarState extends State<_Avatar> {
 
 // ---------------------------------------------------------------------------
 
+/// How lively the nebula is for each kind of moment: calm when you are done, busier before class.
+double _moodEnergy(DayMood m) => switch (m) {
+      DayMood.inClass => 0.55,
+      DayMood.soon => 0.95,
+      DayMood.free => 0.4,
+      DayMood.done => 0.2,
+      DayMood.noClasses => 0.25,
+    };
+
 ({List<Color> colors, String label}) _moodStyle(DayMood m) => switch (m) {
       DayMood.inClass => (colors: const [Color(0xFF6B4DFF), Color(0xFF241A7A)], label: 'IN CLASS'),
       DayMood.soon => (colors: const [Color(0xFFFF9A1F), Color(0xFFFF3D81)], label: 'STARTING SOON'),
@@ -370,7 +401,8 @@ class _Hero extends StatelessWidget {
         title = 'Nothing on the timetable';
         sub = 'Use the time well';
     }
-    return AnimatedContainer(
+    return TiltCard(
+        child: AnimatedContainer(
       duration: const Duration(milliseconds: 600),
       curve: Curves.easeOut,
       height: 218,
@@ -383,8 +415,17 @@ class _Hero extends StatelessWidget {
         borderRadius: BorderRadius.circular(34),
         child: Stack(
           children: [
+            Positioned.fill(
+              child: NebulaBackground(
+                c1: style.colors.first,
+                c2: style.colors.last,
+                c3: Color.lerp(style.colors.first, Colors.white, 0.3)!,
+                energy: (_moodEnergy(state.mood) * 0.6 + StorageService.nebulaEnergy.value * 0.6).clamp(0.0, 1.0),
+              ),
+            ),
             Positioned(right: -50, top: -60, child: _blob(210, 0.12)),
             Positioned(left: -40, bottom: -70, child: _blob(180, 0.08)),
+            Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: HeroSkyPainter(now)))),
             Positioned(
               right: 8,
               bottom: 6,
@@ -442,7 +483,7 @@ class _Hero extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ));
   }
 
   Widget _blob(double s, double a) => Container(
@@ -450,6 +491,153 @@ class _Hero extends StatelessWidget {
         height: s,
         decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: a)),
       );
+}
+
+/// A "shadow clone" appears in a puff of smoke each time a refresh finishes.
+class _Poof extends StatefulWidget {
+  final ValueListenable<int> trigger;
+  const _Poof({required this.trigger});
+
+  @override
+  State<_Poof> createState() => _PoofState();
+}
+
+class _PoofState extends State<_Poof> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+
+  @override
+  void initState() {
+    super.initState();
+    widget.trigger.addListener(_go);
+  }
+
+  void _go() => _c.forward(from: 0);
+
+  @override
+  void dispose() {
+    widget.trigger.removeListener(_go);
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) {
+        final t = _c.value;
+        if (_c.isDismissed) return const SizedBox(height: 0);
+        final pop = Curves.easeOutBack.transform(((t - 0.10) / 0.28).clamp(0.0, 1.0));
+        final fade = 1 - Curves.easeIn.transform(((t - 0.72) / 0.28).clamp(0.0, 1.0));
+        return SizedBox(
+          width: 150,
+          height: 110,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              CustomPaint(size: const Size(150, 110), painter: _SmokePainter(t)),
+              Opacity(
+                opacity: fade.clamp(0.0, 1.0),
+                child: Transform.scale(scale: pop * 0.95 + 0.05, child: const CharacterBadge(size: 62)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SmokePainter extends CustomPainter {
+  final double t;
+  const _SmokePainter(this.t);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final out = Curves.easeOutCubic.transform((t / 0.75).clamp(0.0, 1.0));
+    final alpha = math.pow(1 - (t / 0.85).clamp(0.0, 1.0), 1.4).toDouble();
+    if (alpha <= 0) return;
+    for (var i = 0; i < 12; i++) {
+      final ang = i * math.pi * 2 / 12 + (i.isEven ? 0.12 : -0.1);
+      final dist = (i.isEven ? 44.0 : 30.0) * out;
+      final r = (i.isEven ? 15.0 : 11.0) + 16 * out;
+      final pos = c + Offset(math.cos(ang), math.sin(ang) * 0.8) * dist;
+      canvas.drawCircle(pos, r, Paint()..color = const Color(0xFFEDEBF7).withValues(alpha: 0.85 * alpha));
+      canvas.drawCircle(pos + Offset(r * 0.25, r * 0.3), r * 0.7, Paint()..color = const Color(0xFFC9C5E0).withValues(alpha: 0.5 * alpha));
+    }
+    // a bright flash at the very start
+    final flash = (1 - (t / 0.2).clamp(0.0, 1.0));
+    if (flash > 0) canvas.drawCircle(c, 30 + 30 * (1 - flash), Paint()..color = Colors.white.withValues(alpha: 0.55 * flash));
+  }
+
+  @override
+  bool shouldRepaint(_SmokePainter old) => old.t != t;
+}
+
+/// A small sky behind the hero's right half that follows the real time: the sun crosses it
+/// between 6 am and 6 pm, then the moon rises with twinkling stars, and clouds drift all day.
+/// It stays faint and to the right so the countdown on the left stays easy to read.
+class HeroSkyPainter extends CustomPainter {
+  final DateTime now;
+  const HeroSkyPainter(this.now);
+
+  static final _stars = List.generate(18, (i) {
+    final r = math.Random(31 + i * 17);
+    return Offset(r.nextDouble(), r.nextDouble());
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final secOfDay = now.hour * 3600 + now.minute * 60 + now.second;
+    final h = secOfDay / 3600.0;
+    final isDay = h >= 6 && h < 18;
+    final p = (isDay ? h - 6 : (h >= 18 ? h - 18 : h + 6)) / 12.0; // 0..1 across the sky
+    final left = size.width * 0.58, right = size.width * 0.93;
+    final arc = math.sin(math.pi * p).clamp(0.0, 1.0);
+    final center = Offset(left + (right - left) * p, size.height * (0.40 - 0.28 * arc));
+
+    canvas.save();
+    canvas.clipRect(Rect.fromLTWH(size.width * 0.42, 0, size.width * 0.58, size.height));
+
+    // clouds drifting right, very slowly
+    for (var i = 0; i < 3; i++) {
+      final fx = ((i / 3.0 + secOfDay / 1500.0) % 1.3) - 0.15;
+      final cx = size.width * (0.35 + fx * 0.8);
+      final cy = size.height * [0.2, 0.34, 0.1][i];
+      // fade in from the left edge of the sky and out at the right, so clouds never get cut off
+      final edge = (((cx / size.width) - 0.5) / 0.14).clamp(0.0, 1.0) * ((1.0 - cx / size.width) / 0.1).clamp(0.0, 1.0);
+      final cloud = Paint()..color = Colors.white.withValues(alpha: 0.11 * edge);
+      canvas.drawOval(Rect.fromCenter(center: Offset(cx, cy), width: 46, height: 13), cloud);
+      canvas.drawOval(Rect.fromCenter(center: Offset(cx - 12, cy - 6), width: 26, height: 14), cloud);
+      canvas.drawOval(Rect.fromCenter(center: Offset(cx + 10, cy - 4), width: 22, height: 12), cloud);
+    }
+
+    if (isDay) {
+      final glow = 0.16 + 0.22 * arc;
+      canvas.drawCircle(center, 30, Paint()..color = const Color(0xFFFFD166).withValues(alpha: glow)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
+      canvas.drawCircle(center, 11.5, Paint()..color = const Color(0xFFFFE08A).withValues(alpha: 0.5 + 0.4 * arc));
+    } else {
+      // stars twinkle; they fade in a little after sunset and out before sunrise
+      final dark = arc.clamp(0.25, 1.0);
+      for (var i = 0; i < _stars.length; i++) {
+        final tw = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(now.second * 0.9 + now.minute * 0.3 + i * 1.7));
+        final pos = Offset(left - 28 + (right - left + 40) * _stars[i].dx, size.height * (0.05 + 0.42 * _stars[i].dy));
+        canvas.drawCircle(pos, i % 4 == 0 ? 1.7 : 1.1, Paint()..color = Colors.white.withValues(alpha: 0.65 * tw * dark));
+      }
+      final moon = Path.combine(
+        PathOperation.difference,
+        Path()..addOval(Rect.fromCircle(center: center, radius: 12)),
+        Path()..addOval(Rect.fromCircle(center: center + const Offset(6, -3.5), radius: 10.5)),
+      );
+      canvas.drawCircle(center, 26, Paint()..color = const Color(0xFFE6E9FF).withValues(alpha: 0.12 + 0.12 * arc)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+      canvas.drawPath(moon, Paint()..color = const Color(0xFFF1F3FF).withValues(alpha: 0.55 + 0.4 * arc));
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(HeroSkyPainter old) => old.now.second != now.second || old.now.minute != now.minute;
 }
 
 // ---------------------------------------------------------------------------
@@ -558,7 +746,7 @@ class _SkipCard extends StatelessWidget {
       headline = 'Do not skip';
       detail = 'Attend the next ${v.count} to climb back to 75%.';
     }
-    return GestureDetector(
+    return NexusSpringPress(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(18),
@@ -633,7 +821,7 @@ class _Rings extends StatelessWidget {
             itemBuilder: (_, i) {
               final r = rows[i];
               final tone = r.pct >= 85 ? p.green : r.pct >= 75 ? p.orange : p.red;
-              return GestureDetector(
+              return NexusSpringPress(
                 onTap: onTap,
                 child: Container(
                   width: 92,
@@ -707,7 +895,7 @@ class _Jump extends StatelessWidget {
           runSpacing: 10,
           children: [
             for (final t in items)
-              GestureDetector(
+              NexusSpringPress(
                 onTap: t.onTap,
                 child: Container(
                   width: (MediaQuery.sizeOf(context).width - 40 - 20) / 3,

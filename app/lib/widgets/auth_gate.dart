@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'nexus_logo_anim.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -6,6 +7,7 @@ import '../providers/auth_provider.dart';
 import '../screens/login_screen.dart';
 import '../screens/main_nav_screen.dart';
 import '../screens/onboarding_screen.dart';
+import '../screens/semester_selection_screen.dart';
 import '../services/biometric_service.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
@@ -43,35 +45,7 @@ class _AuthGateState extends ConsumerState<AuthGate> {
                     ringCount: 2,
                     duration: const Duration(milliseconds: 2200),
                   ),
-                  Container(
-                    width: 72,
-                    height: 72,
-                    decoration: BoxDecoration(
-                      color: palette.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: palette.line),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: palette.isDark ? 0.3 : 0.05,
-                          ),
-                          blurRadius: 16,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: ClipOval(
-                      child: Image.asset(
-                        'assets/images/vitap_nexus_logo.png',
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Icon(
-                          Icons.school_rounded,
-                          size: 36,
-                          color: palette.navy,
-                        ),
-                      ),
-                    ),
-                  ),
+                  const NexusLogoAnimated(size: 76),
                 ],
               ),
               const SizedBox(height: 22),
@@ -127,6 +101,10 @@ class _AuthGateState extends ConsumerState<AuthGate> {
         );
       }
       return const MainNavScreen();
+    }
+
+    if (authState.pickSemester) {
+      return SemesterSelectionScreen(registrationNumber: authState.username ?? '', password: authState.password ?? '');
     }
 
     // Reset lock state when logged out

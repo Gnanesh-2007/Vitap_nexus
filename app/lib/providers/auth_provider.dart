@@ -18,6 +18,9 @@ class AuthState {
   final bool otpRequired;
   final String? pendingSessionId;
 
+  /// True right after a fresh sign-in when the student has more than one semester to choose from.
+  final bool pickSemester;
+
   const AuthState({
     this.isAuthenticated = false,
     this.isLoading = false,
@@ -30,6 +33,7 @@ class AuthState {
     this.errorMessage,
     this.otpRequired = false,
     this.pendingSessionId,
+    this.pickSemester = false,
   });
 
   AuthState copyWith({
@@ -44,6 +48,7 @@ class AuthState {
     String? errorMessage,
     bool? otpRequired,
     String? pendingSessionId,
+    bool? pickSemester,
   }) {
     return AuthState(
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
@@ -57,6 +62,7 @@ class AuthState {
       errorMessage: errorMessage,
       otpRequired: otpRequired ?? this.otpRequired,
       pendingSessionId: pendingSessionId ?? this.pendingSessionId,
+      pickSemester: pickSemester ?? this.pickSemester,
     );
   }
 }
@@ -368,6 +374,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
       activeSemesterId: semesterId,
       activeSemesterName: semesterName,
       errorMessage: null,
+      pickSemester: false,
     );
   }
 
@@ -415,8 +422,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
         await StorageService.saveVtopSessionId(currentSid, username: username);
       }
 
+      // With a choice of semesters the student picks one before entering; the app is not
+      // "signed in" yet, so nothing starts syncing the wrong semester in the background.
+      final choose = semesters.length > 1;
       state = state.copyWith(
-        isAuthenticated: true,
+        isAuthenticated: !choose,
         isLoading: false,
         otpRequired: false,
         pendingSessionId: null,
@@ -426,6 +436,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         activeSemesterName: semName,
         availableSemesters: semesters,
         errorMessage: null,
+        pickSemester: choose,
       );
       return true;
     } catch (e) {

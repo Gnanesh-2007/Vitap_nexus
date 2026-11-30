@@ -167,7 +167,7 @@ class WidgetSyncService {
   /// VTOP hands over exams as groups (CAT 1, CAT 2, FAT), each with its own
   /// `subjects`. Older cached data may still be a flat list of exams, so both
   /// shapes are accepted. Anything else is skipped rather than trusted.
-  static Iterable<Map<String, dynamic>> _flattenExams(List<dynamic> raw) sync* {
+  static Iterable<Map<String, dynamic>> flattenExams(List<dynamic> raw) sync* {
     for (final entry in raw) {
       if (entry is! Map) continue;
       final subjects = entry['subjects'];
@@ -183,7 +183,7 @@ class WidgetSyncService {
     }
   }
 
-  static DateTime? _parseExamDate(String raw) {
+  static DateTime? parseExamDate(String raw) {
     final text = raw.trim();
     if (text.isEmpty) return null;
     // 'MMM' must match month names however VTOP capitalises them.
@@ -217,8 +217,8 @@ class WidgetSyncService {
     final today = DateTime(now.year, now.month, now.day);
     final out = <Map<String, dynamic>>[];
     final seen = <String>{};
-    for (final m in _flattenExams(_exams)) {
-      final dt = _parseExamDate((m['exam_date'] ?? '').toString());
+    for (final m in flattenExams(_exams)) {
+      final dt = parseExamDate((m['exam_date'] ?? '').toString());
       if (dt == null) continue;
       final day = DateTime(dt.year, dt.month, dt.day);
       if (day.isBefore(today)) continue;

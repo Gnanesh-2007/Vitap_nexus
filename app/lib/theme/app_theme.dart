@@ -1,6 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// Screens glide in: the new page fades up from slightly below and settles, while the page
+/// under it eases back a little. It reads smoother than the default zoom.
+class NexusPageTransitions extends PageTransitionsBuilder {
+  const NexusPageTransitions();
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    final enter = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    final under = CurvedAnimation(parent: secondaryAnimation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0, end: 1).animate(enter),
+      child: SlideTransition(
+        position: Tween<Offset>(begin: const Offset(0, 0.035), end: Offset.zero).animate(enter),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.985, end: 1).animate(enter),
+          child: FadeTransition(
+            opacity: Tween<double>(begin: 1, end: 0.55).animate(under),
+            child: ScaleTransition(scale: Tween<double>(begin: 1, end: 0.97).animate(under), child: child),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// All 7 Material 3 dynamic seed themes matching the reference app:
 /// Blue, Sakura, Forest, Lemonade, Vapour Wave, Nightfall, Cocoa.
 enum NexusSeedTheme {
@@ -10,7 +35,9 @@ enum NexusSeedTheme {
   lime('Lemonade', Color.fromARGB(255, 251, 236, 106)),
   vapourWave('Vapour Wave', Color(0xFF1fc3ff)),
   nightfall('Nightfall', Color(0xFF0262A5)),
-  cocoa('Cocoa', Color.fromARGB(255, 255, 202, 184));
+  cocoa('Cocoa', Color.fromARGB(255, 255, 202, 184)),
+  /// Hidden: only offered after the secret gesture has been found.
+  hokage('Hokage', Color(0xFFE8590C));
 
   const NexusSeedTheme(this.displayName, this.seedColor);
 
@@ -22,107 +49,6 @@ enum NexusSeedTheme {
     return NexusSeedTheme.values.firstWhere(
       (theme) => theme.name == name,
       orElse: () => NexusSeedTheme.blue,
-    );
-  }
-}
-
-/// Circular 3-quadrant Material 3 theme preview indicator (matches reference app's CircularThemeIndicator)
-class CircularThemeIndicator extends StatelessWidget {
-  final NexusSeedTheme theme;
-  final bool isDarkMode;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const CircularThemeIndicator({
-    super.key,
-    required this.theme,
-    required this.isDarkMode,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: theme.seedColor,
-      dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
-      brightness: isDarkMode ? Brightness.dark : Brightness.light,
-    );
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 70,
-            height: 70,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: isSelected
-                    ? Theme.of(context).colorScheme.primary
-                    : Colors.transparent,
-                width: 3,
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(3),
-              child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                    width: 0.5,
-                  ),
-                ),
-                child: ClipOval(
-                  child: Column(
-                    children: [
-                      // Top half - PrimaryContainer color
-                      Expanded(
-                        child: Container(
-                          color: colorScheme.primaryContainer,
-                        ),
-                      ),
-                      // Bottom half split vertically
-                      Expanded(
-                        child: Row(
-                          children: [
-                            // Bottom left - SurfaceContainer color
-                            Expanded(
-                              child: Container(
-                                color: colorScheme.surfaceContainer,
-                              ),
-                            ),
-                            // Bottom right - Primary color
-                            Expanded(
-                              child: Container(
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            theme.displayName,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
-              color: isSelected
-                  ? Theme.of(context).colorScheme.primary
-                  : Theme.of(context).colorScheme.onSurface,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -378,6 +304,11 @@ class AppTheme {
     return base.copyWith(
       brightness: brightness,
       colorScheme: cs,
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: NexusPageTransitions(),
+        TargetPlatform.iOS: NexusPageTransitions(),
+        TargetPlatform.windows: NexusPageTransitions(),
+      }),
       scaffoldBackgroundColor: scaffoldBg,
       canvasColor: scaffoldBg,
       primaryColor: cs.primary,

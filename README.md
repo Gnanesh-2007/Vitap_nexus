@@ -22,7 +22,7 @@ VITAP Nexus is an offline-first Android client for VTOP, the VIT-AP University s
   <a href="https://github.com/Gnanesh-2007/Vitap_nexus/releases/latest"><img src="https://img.shields.io/badge/Download-Latest_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Download the latest APK"></a>
 </p>
 
-1. Open the [latest release](https://github.com/Gnanesh-2007/Vitap_nexus/releases/latest) on your phone and download **VITAP_Nexus.apk**.
+1. Open the [latest release](https://github.com/Gnanesh-2007/Vitap_nexus/releases/latest) on your phone and download **VITAP-Nexus.apk**.
 2. Open the downloaded file. If Android asks, allow your browser or file manager to **install unknown apps**.
 3. Open VITAP Nexus and sign in with your VTOP account.
 
@@ -139,6 +139,10 @@ To add a widget: sign in once and let the app sync, then long-press the home scr
 **Home and insights**
 - Today screen with a live current and next class, day strip, skip verdict and per-subject rings.
 - Journey view with semester-by-semester CGPA and a what-if mode for trying different grades, with PDF and image export.
+- A flowing, glowing background on the Today screen that reacts to touch (a calm mode in Settings freezes it to save battery), and a bottom bar whose highlight moves like a drop of liquid.
+- Exam war room: a day-by-day study plan built from your exam dates, your weaker subjects and the topics you add, with a focus timer and a daily streak.
+- Goals: pick a target CGPA and see which grades you need to reach it, and which retakes would help most.
+- Semester picker after sign-in, with the year shown for each semester, and a day-wise attendance view.
 - Optional widget character and colour themes.
 - Optional class and exam reminders (local notifications, off until turned on in Profile).
 
@@ -264,6 +268,7 @@ If you find a security problem, please contact the maintainer privately rather t
 - [x] Application screenshots in this document
 - [x] Class and exam reminders as local notifications (optional, off by default)
 - [ ] Leave planner: projected attendance for a planned absence
+- [x] Study planner with a focus timer and streak
 - [ ] End-of-semester summary
 - [ ] iOS home-screen widgets (SwiftUI)
 

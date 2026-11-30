@@ -49,6 +49,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  shaders:
+    - shaders/nebula.frag
+
   assets:
     - assets/images/
     - assets/images/characters/

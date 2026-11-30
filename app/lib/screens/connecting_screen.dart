@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../widgets/nexus_logo_anim.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -194,40 +195,8 @@ class _ConnectingScreenState extends ConsumerState<ConnectingScreen> {
 
         const SizedBox(height: 32),
 
-        // Logo with ambient breathing glow (Motion.dev inspired)
-        Container(
-          width: 88,
-          height: 88,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: _palette.surface,
-            shape: BoxShape.circle,
-            border: Border.all(color: _palette.line, width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: _palette.blue.withValues(alpha: 0.12),
-                blurRadius: 28,
-                spreadRadius: 2,
-              ),
-            ],
-          ),
-          child: Image.asset(
-            'assets/images/vitap_nexus_logo.png',
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => Icon(
-              Icons.school_rounded,
-              size: 40,
-              color: _palette.navy,
-            ),
-          ),
-        )
-            .animate(onPlay: (controller) => controller.repeat(reverse: true))
-            .scale(
-              begin: const Offset(0.96, 0.96),
-              end: const Offset(1.04, 1.04),
-              duration: 1000.ms,
-              curve: Curves.easeInOut,
-            ),
+        // The logo draws itself again and again while connecting.
+        const NexusLogoAnimated(size: 104, repeat: true),
 
         const SizedBox(height: 24),
 
