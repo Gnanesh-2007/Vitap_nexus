@@ -45,8 +45,17 @@ flutter {
     source = "../.."
 }
 
-// JVM-side rendering of the home-screen widgets (see WidgetRenderTest).
+// Message alerts need the Firebase config file (see supabase/PUSH_SETUP.md). Without it the app
+// still builds and runs; alerts just stay unavailable.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
+    implementation("com.google.firebase:firebase-messaging")
+
+    // JVM-side rendering of the home-screen widgets (see WidgetRenderTest).
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
 }

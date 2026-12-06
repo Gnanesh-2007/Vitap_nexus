@@ -12,7 +12,6 @@ import '../theme/app_theme.dart';
 import '../utils/study_plan.dart';
 import '../widgets/nebula_background.dart';
 import '../widgets/sheet_kit.dart';
-import 'focus_timer_screen.dart';
 
 /// Reads VTOP's exam list (groups of subjects, or an old flat list) into plain exams.
 List<StudyExam> examsFromVtop(List<dynamic> raw) {
@@ -70,14 +69,14 @@ class _ExamWarRoomScreenState extends ConsumerState<ExamWarRoomScreen> {
     return const [];
   }
 
-  Future<void> _startFocus(String subject, String? topic, int minutes) async {
+  /// The planned session is done: log its minutes towards today's total and the streak.
+  Future<void> _logSession(int minutes) async {
+    if (minutes <= 0) return;
     HapticFeedback.mediumImpact();
-    final done = await Navigator.of(context).push<int>(MaterialPageRoute(builder: (_) => FocusTimerScreen(subject: subject, topic: topic, minutes: minutes)));
-    if (done == null || done <= 0) return;
-    final f = await WarRoomStore.addFocus(done);
+    final f = await WarRoomStore.addFocus(minutes);
     if (!mounted) return;
     setState(() => _focus = f);
-    nexusToast(context, '$done minutes logged. Streak: ${computeStreak(f, DateTime.now())} days');
+    nexusToast(context, '$minutes minutes logged. Streak: ${computeStreak(f, DateTime.now())} days');
   }
 
   Future<void> _editTopics(StudyExam e) async {
@@ -179,7 +178,7 @@ class _ExamWarRoomScreenState extends ConsumerState<ExamWarRoomScreen> {
                         _Card(child: Text(plan.first.exams.isNotEmpty ? 'Exam day. Breathe, then go win it.' : 'Nothing to study today.', style: GoogleFonts.dmSans(fontSize: 14, color: p.inkMuted)))
                       else
                         for (final s in plan.first.sessions)
-                          _SessionCard(session: s, accent: accent, onStart: () => _startFocus(s.name, s.topic, s.minutes > 50 ? 50 : s.minutes)),
+                          _SessionCard(session: s, accent: accent, onDone: () => _logSession(s.minutes > 50 ? 50 : s.minutes)),
                       const SizedBox(height: 26),
                       Text('STUDY TIME PER DAY', style: label()),
                       const SizedBox(height: 10),
@@ -247,8 +246,8 @@ class _Card extends StatelessWidget {
 class _SessionCard extends StatelessWidget {
   final PlannedSession session;
   final Color accent;
-  final VoidCallback onStart;
-  const _SessionCard({required this.session, required this.accent, required this.onStart});
+  final VoidCallback onDone;
+  const _SessionCard({required this.session, required this.accent, required this.onDone});
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
@@ -266,7 +265,7 @@ class _SessionCard extends StatelessWidget {
           ]),
         ),
         const SizedBox(width: 10),
-        FilledButton(onPressed: onStart, child: const Text('Focus')),
+        FilledButton(onPressed: onDone, child: const Text('Done')),
       ]),
     );
   }

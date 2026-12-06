@@ -740,8 +740,9 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
     final bunkStats = _calculateBunkStats(attended, total);
     final canBunk = bunkStats['canBunk'] as bool;
     final count = bunkStats['count'];
-    final tone = _getStatusColor(percentage);
-    final verdict = canBunk ? (count == 0 ? 'On the edge' : 'Miss up to $count') : 'Attend next $count';
+    final counted = total > 0; // VTOP lists a subject before it has counted a single class
+    final tone = counted ? _getStatusColor(percentage) : _muted;
+    final verdict = !counted ? 'No classes counted yet' : (canBunk ? (count == 0 ? 'On the edge' : 'Miss up to $count') : 'Attend next $count');
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -778,8 +779,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
                             valueColor: AlwaysStoppedAnimation(tone),
                           ),
                         ),
-                        Text('${percentage.round()}',
-                            style: GoogleFonts.bricolageGrotesque(fontSize: 20, fontWeight: FontWeight.w800, color: _ink)),
+                        Text(counted ? '${percentage.round()}' : '–',
+                            style: GoogleFonts.bricolageGrotesque(fontSize: 20, fontWeight: FontWeight.w800, color: counted ? _ink : _muted)),
                       ],
                     ),
                   ),

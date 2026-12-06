@@ -797,20 +797,38 @@ class _Rings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final rows = <({String code, String name, double pct})>[];
+    // pct is null for a subject VTOP lists but has not counted any class for yet
+    final rows = <({String code, String name, double? pct})>[];
     for (final r in attendance) {
       if (r is! Map) continue;
       final a = int.tryParse(r['attended_classes']?.toString() ?? '') ?? 0;
       final t = int.tryParse(r['total_classes']?.toString() ?? '') ?? 0;
-      if (t <= 0) continue;
-      rows.add((code: (r['course_code'] ?? '').toString(), name: (r['course_name'] ?? r['course_title'] ?? '').toString(), pct: a * 100 / t));
+      rows.add((code: (r['course_code'] ?? '').toString(), name: (r['course_name'] ?? r['course_title'] ?? '').toString(), pct: t > 0 ? a * 100 / t : null));
     }
-    rows.sort((a, b) => a.pct.compareTo(b.pct));
+    rows.sort((a, b) => (a.pct ?? 1000.0).compareTo(b.pct ?? 1000.0));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text('EVERY SUBJECT', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: p.inkMuted)),
         const SizedBox(height: 10),
+        if (rows.isEmpty)
+          NexusSpringPress(
+            onTap: onTap,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: p.line)),
+              child: Row(children: [
+                Icon(Icons.pie_chart_outline_rounded, color: p.inkMuted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text('Attendance has not loaded yet. Pull down to refresh, or tap to open Attendance.',
+                      style: GoogleFonts.dmSans(fontSize: 13, color: p.inkMuted, height: 1.35)),
+                ),
+              ]),
+            ),
+          )
+        else
         SizedBox(
           height: 118,
           child: ListView.separated(
@@ -820,7 +838,9 @@ class _Rings extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (_, i) {
               final r = rows[i];
-              final tone = r.pct >= 85 ? p.green : r.pct >= 75 ? p.orange : p.red;
+              final known = r.pct != null;
+              final pct = r.pct ?? 0.0;
+              final tone = !known ? p.inkMuted : (pct >= 85 ? p.green : pct >= 75 ? p.orange : p.red);
               return NexusSpringPress(
                 onTap: onTap,
                 child: Container(
@@ -834,7 +854,7 @@ class _Rings extends StatelessWidget {
                         width: 58,
                         height: 58,
                         child: TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: (r.pct / 100).clamp(0, 1)),
+                          tween: Tween(begin: 0, end: (pct / 100).clamp(0, 1)),
                           duration: Duration(milliseconds: 900 + i * 80),
                           curve: Curves.easeOutCubic,
                           builder: (_, v, _) => Stack(
@@ -849,7 +869,7 @@ class _Rings extends StatelessWidget {
                                   valueColor: AlwaysStoppedAnimation(tone),
                                 ),
                               ),
-                              Text('${(v * 100).round()}', style: _display(17, color: p.ink)),
+                              Text(known ? '${(v * 100).round()}' : '–', style: _display(17, color: known ? p.ink : p.inkMuted)),
                             ],
                           ),
                         ),

@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../theme/app_theme.dart';
+import '../../utils/otp_code.dart';
 import 'auth_kit.dart';
 
 /// The whole "enter the code VTOP emailed you" experience, used by both the
@@ -14,8 +15,8 @@ import 'auth_kit.dart';
 /// apart.
 ///
 /// Behaviour:
-///  * one invisible text field drives six visual cells;
-///  * the code is submitted as soon as the sixth digit lands (typed or pasted);
+///  * one text field takes the code exactly as VTOP writes it: letters and digits, capitals kept,
+///    a dash allowed, no fixed length. Verify, the keyboard's Done key, or Paste sends it;
 ///  * a thin bar counts down the 3 minutes VTOP gives the code, after which
 ///    "Send a new code" unlocks;
 ///  * a wrong code shakes the cells; a right one turns them green for a beat
@@ -104,24 +105,28 @@ class _OtpVerificationPanelState extends ConsumerState<OtpVerificationPanel>
 
   Future<void> _pasteFromClipboard() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final digits = (data?.text ?? '').replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) {
-      setState(() => _localError = 'Nothing to paste. Copy the 6-digit code from the email first.');
+    final text = data?.text ?? '';
+    if (text.trim().isEmpty) {
+      setState(() => _localError = 'Nothing to paste. Copy the code from the email first.');
       return;
     }
-    final trimmed = digits.length > 6 ? digits.substring(0, 6) : digits;
+    // sure about it (a lone word, or the one code-like word in a copied email): fill it and verify.
+    // Not sure (some other text): fill it in so it can be checked, but do not send it.
+    final sure = OtpCode.extract(text);
+    final pasted = sure ?? OtpCode.sanitize(text.split('\n').firstWhere((l) => l.trim().isNotEmpty, orElse: () => ''));
     setState(() {
-      _otpController.text = trimmed;
+      _otpController.text = pasted;
+      _otpController.selection = TextSelection.collapsed(offset: pasted.length);
       _localError = null;
     });
-    if (trimmed.length == 6) await _submitOtp();
+    if (sure != null) await _submitOtp();
   }
 
   Future<void> _submitOtp() async {
-    final code = _otpController.text.trim();
-    if (code.length < 6) {
+    final code = OtpCode.forSubmit(_otpController.text);
+    if (!OtpCode.isEnough(code)) {
       setState(() {
-        _localError = 'Enter all 6 digits of the code.';
+        _localError = 'Enter the whole code from the email, exactly as written.';
         _shakeTick++;
       });
       return;
@@ -219,12 +224,11 @@ class _OtpVerificationPanelState extends ConsumerState<OtpVerificationPanel>
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    final code = _otpController.text;
     final expired = _secondsLeft == 0;
 
     final cellsState = _verified
-        ? OtpCellsState.success
-        : (_localError != null && code.isEmpty ? OtpCellsState.error : OtpCellsState.idle);
+        ? OtpFieldState.success
+        : (_localError != null ? OtpFieldState.error : OtpFieldState.idle);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -252,8 +256,8 @@ class _OtpVerificationPanelState extends ConsumerState<OtpVerificationPanel>
         const SizedBox(height: 8),
         Text(
           widget.isInitialLogin
-              ? 'VTOP sent a 6-digit code to your college inbox. Enter it to finish signing in.'
-              : 'VTOP wants to confirm it\'s you before syncing. Enter the 6-digit code from your college inbox.',
+              ? 'VTOP sent a code to your college inbox. Type it exactly as written: letters and numbers, and capitals matter.'
+              : 'VTOP wants to confirm it\'s you before syncing. Type the code from your college inbox exactly as written: letters and numbers, and capitals matter.',
           style: GoogleFonts.dmSans(color: p.inkSoft, fontSize: 14, height: 1.45),
         ),
         const SizedBox(height: 24),
@@ -261,7 +265,7 @@ class _OtpVerificationPanelState extends ConsumerState<OtpVerificationPanel>
         // ---- label + paste
         Row(
           children: [
-            const AuthEyebrow('6-digit code'),
+            const AuthEyebrow('Code from the email'),
             const Spacer(),
             _QuietChip(
               icon: Icons.content_paste_rounded,
@@ -272,53 +276,28 @@ class _OtpVerificationPanelState extends ConsumerState<OtpVerificationPanel>
         ),
         const SizedBox(height: 10),
 
-        // ---- cells over one invisible field
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            _focusField();
-            _otpController.selection = TextSelection.fromPosition(
-              TextPosition(offset: _otpController.text.length),
-            );
-          },
-          child: Stack(
-            children: [
-              OtpCodeCells(
-                code: code,
-                hasFocus: _otpFocusNode.hasFocus,
-                dimmed: _isSubmitting,
-                state: cellsState,
-                shakeTick: _shakeTick,
-              ),
-              Positioned.fill(
-                child: Opacity(
-                  opacity: 0,
-                  child: TextField(
-                    controller: _otpController,
-                    focusNode: _otpFocusNode,
-                    autofocus: true,
-                    enabled: !_isSubmitting && !_verified,
-                    keyboardType: TextInputType.number,
-                    textInputAction: TextInputAction.done,
-                    autofillHints: const [AutofillHints.oneTimeCode],
-                    maxLength: 6,
-                    showCursor: false,
-                    contextMenuBuilder: (_, _) => const SizedBox.shrink(),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(6),
-                    ],
-                    onChanged: (value) {
-                      setState(() => _localError = null);
-                      if (value.length == 6) _submitOtp();
-                    },
-                    onSubmitted: (_) => _submitOtp(),
-                    decoration: const InputDecoration(counterText: '', border: InputBorder.none),
-                  ),
+        // ---- the code
+        OtpCodeField(
+          controller: _otpController,
+          focusNode: _otpFocusNode,
+          enabled: !_isSubmitting && !_verified,
+          state: cellsState,
+          shakeTick: _shakeTick,
+          onChanged: (_) => setState(() => _localError = null),
+          onSubmitted: _submitOtp,
+        ),
+
+        // ---- what was typed, so look-alike characters can be checked against the email
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: _otpController.text.isEmpty
+              ? const SizedBox(width: double.infinity)
+              : Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: _TypedReadout(code: _otpController.text),
                 ),
-              ),
-            ],
-          ),
         ),
 
         // ---- inline error (no box, just a line that eases in)
@@ -367,15 +346,20 @@ class _OtpVerificationPanelState extends ConsumerState<OtpVerificationPanel>
               color: p.inkMuted,
             ),
             const SizedBox(width: 6),
-            Text(
+            Flexible(
+              child: Text(
               expired ? 'That code has expired' : 'Code expires in ${otpClock(_secondsLeft)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: GoogleFonts.dmSans(
                 color: p.inkSoft,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
+              ),
             ),
+            const SizedBox(width: 8),
             const Spacer(),
             AnimatedOpacity(
               duration: const Duration(milliseconds: 250),
@@ -444,10 +428,28 @@ class _OtpVerificationPanelState extends ConsumerState<OtpVerificationPanel>
         ),
         const SizedBox(height: 6),
 
+        // ---- how to copy it
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(color: p.soft, borderRadius: BorderRadius.circular(14)),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(Icons.lightbulb_outline_rounded, size: 16, color: p.inkSoft),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Easier than typing: in the email, triple-tap the code to select all of it (a double-tap only gets half, because of the dash), copy it, come back and tap Paste.',
+                style: GoogleFonts.dmSans(color: p.inkSoft, fontSize: 12, height: 1.4),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 10),
+
         // ---- quiet footer
         Row(
           children: [
-            TextButton(
+            Flexible(
+              child: TextButton(
               onPressed: () => _showWhyNeeded(p),
               style: TextButton.styleFrom(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -455,6 +457,8 @@ class _OtpVerificationPanelState extends ConsumerState<OtpVerificationPanel>
               ),
               child: Text(
                 'Why does VTOP ask for this?',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.dmSans(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w600,
@@ -463,6 +467,7 @@ class _OtpVerificationPanelState extends ConsumerState<OtpVerificationPanel>
                   decorationColor: p.line,
                 ),
               ),
+            ),
             ),
             const Spacer(),
             TextButton(
@@ -508,18 +513,18 @@ class _QuietChip extends StatelessWidget {
         onTap: onTap,
         customBorder: const StadiumBorder(),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 13, color: p.inkSoft),
-              const SizedBox(width: 5),
+              Icon(icon, size: 16, color: p.ink),
+              const SizedBox(width: 7),
               Text(
                 label,
                 style: GoogleFonts.dmSans(
                   color: p.ink,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
@@ -527,5 +532,78 @@ class _QuietChip extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+/// The typed code, one tile per character, tinted by kind: digits blue, CAPITALS orange, lowercase
+/// plain. A 1 and an l, or a 0 and an O, look different here even when they look alike in a font.
+class _TypedReadout extends StatelessWidget {
+  final String code;
+  const _TypedReadout({required this.code});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    Widget tile(String ch) {
+      final kind = OtpCode.kindOf(ch);
+      final (Color bg, Color fg) = switch (kind) {
+        OtpChar.digit => (p.blue.withValues(alpha: 0.16), p.blue),
+        OtpChar.upper => (p.orange.withValues(alpha: 0.18), p.orange),
+        OtpChar.lower => (p.soft, p.ink),
+        OtpChar.dash => (Colors.transparent, p.inkMuted),
+        OtpChar.symbol => (p.green.withValues(alpha: 0.18), p.green),
+        OtpChar.space => (p.line.withValues(alpha: 0.5), p.inkMuted),
+      };
+      return Container(
+        width: kind == OtpChar.dash ? 14 : 26,
+        height: 34,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+        child: Text(kind == OtpChar.space ? '␣' : ch, semanticsLabel: switch (kind) {
+          OtpChar.digit => 'digit $ch',
+          OtpChar.upper => 'capital $ch',
+          OtpChar.lower => 'small $ch',
+          OtpChar.dash => 'dash',
+          OtpChar.symbol => 'symbol $ch',
+          OtpChar.space => 'space',
+        }, style: GoogleFonts.dmMono(fontSize: 17, fontWeight: FontWeight.w700, color: fg)),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(spacing: 4, runSpacing: 4, children: [for (final ch in code.split('')) tile(ch)]),
+        const SizedBox(height: 6),
+        Row(children: [
+          _Key(color: p.blue, label: 'digit'),
+          const SizedBox(width: 12),
+          _Key(color: p.orange, label: 'CAPITAL'),
+          const SizedBox(width: 12),
+          _Key(color: p.inkMuted, label: 'small'),
+          if (code.split('').any((c) => OtpCode.kindOf(c) == OtpChar.symbol)) ...[
+            const SizedBox(width: 12),
+            _Key(color: p.green, label: 'symbol'),
+          ],
+        ]),
+      ],
+    );
+  }
+}
+
+class _Key extends StatelessWidget {
+  final Color color;
+  final String label;
+  const _Key({required this.color, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+      const SizedBox(width: 5),
+      Text(label, style: GoogleFonts.dmSans(color: p.inkMuted, fontSize: 11, fontWeight: FontWeight.w700)),
+    ]);
   }
 }

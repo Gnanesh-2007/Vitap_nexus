@@ -135,9 +135,12 @@ class WidgetSyncService {
       final attended =
           int.tryParse(m['attended_classes']?.toString() ?? '') ?? 0;
       final total = int.tryParse(m['total_classes']?.toString() ?? '') ?? 0;
-      if (total <= 0) continue;
-      attendedSum += attended;
-      totalSum += total;
+      // A subject VTOP lists but has not counted a single class for yet is still a subject: it is
+      // kept, with no percentage, so the widgets can say "no data yet" instead of hiding it.
+      if (total > 0) {
+        attendedSum += attended;
+        totalSum += total;
+      }
       final stats = AttendanceCalculator.calculateBunkStats(attended, total);
       final count = stats['count'] as int;
       courses.add({
@@ -145,15 +148,16 @@ class WidgetSyncService {
             .toString()
             .trim(),
         'c': (m['course_code'] ?? '').toString().trim(),
-        'p': double.parse(((attended / total) * 100).toStringAsFixed(1)),
+        'p': total > 0 ? double.parse(((attended / total) * 100).toStringAsFixed(1)) : null,
         'a': attended,
         't': total,
         'y': (m['course_type'] ?? m['course_type_code'] ?? '').toString().trim(),
         // >0 = can still miss that many, <0 = must attend that many.
-        'b': (stats['canBunk'] == true) ? count : -count,
+        'b': total <= 0 ? 0 : ((stats['canBunk'] == true) ? count : -count),
       });
     }
-    courses.sort((a, b) => (a['p'] as double).compareTo(b['p'] as double));
+    // lowest first; subjects with nothing counted yet go last
+    courses.sort((a, b) => ((a['p'] as double?) ?? 1000.0).compareTo((b['p'] as double?) ?? 1000.0));
     return {
       'p': totalSum == 0
           ? null

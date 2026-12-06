@@ -103,17 +103,27 @@ Future<T?> showNexusSheet<T>(BuildContext context, Widget Function(BuildContext)
   );
 }
 
-void nexusToast(BuildContext context, String message) {
+/// A short message at the bottom. [error] makes it red with an icon so a problem is not mistaken
+/// for a confirmation; [lift] raises it (for example above a message box).
+void nexusToast(BuildContext context, String message, {bool error = false, double lift = 0}) {
   final p = AppPalette.of(context);
+  final fg = error ? Colors.white : p.paper;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: p.ink,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        backgroundColor: error ? const Color(0xFFC62F3E) : p.ink,
+        duration: Duration(seconds: error ? 5 : 3),
+        margin: EdgeInsets.fromLTRB(16, 0, 16, 16 + lift),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        content: Text(message, style: GoogleFonts.dmSans(color: p.paper, fontWeight: FontWeight.w600, fontSize: 13)),
+        content: Row(children: [
+          if (error) ...[
+            Icon(Icons.error_outline_rounded, size: 20, color: fg),
+            const SizedBox(width: 10),
+          ],
+          Expanded(child: Text(message, style: GoogleFonts.dmSans(color: fg, fontWeight: FontWeight.w600, fontSize: 13, height: 1.3))),
+        ]),
       ),
     );
 }

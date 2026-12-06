@@ -438,6 +438,185 @@ object WidgetRender {
     }
 
     // ------------------------------------------------------------------
+    // 1b. Full day (4x3 and taller): every class of the day as its own card
+    // ------------------------------------------------------------------
+
+    fun schedule(snap: Snapshot?, w: Float, h: Float, density: Float, cal: Calendar, art: WidgetArt): Bitmap {
+        val (bmp, c) = begin(w, h, density)
+        card(c, w, h, themed(PLUM, art))
+        if (snap == null) {
+            emptyState(c, w, h, art.bitmap("peace"), "Open the app once and your whole day shows up here.")
+            return bmp
+        }
+
+        val pad = 14f
+        val now = WidgetData.minutesNow(cal)
+        val st = WidgetData.today(snap, cal)
+        var list = snap.days[WidgetData.dayIndex(cal)]
+        var live = true
+        var tag = dayLabel(cal, 0).uppercase()
+        if (list.isEmpty()) {
+            val next = WidgetData.nextDayWithClasses(snap, cal)
+            if (next == null) {
+                emptyState(c, w, h, art.bitmap("peace"), "No classes on your timetable this week. Enjoy!")
+                return bmp
+            }
+            list = next.second
+            live = false
+            tag = dayLabel(cal, next.first).uppercase()
+        }
+
+        // Header: which day, how many classes, and what is happening right now.
+        val sw = sticker(c, tag, pad, pad + 10f, AMBER, INK, size = 10f, rot = 0f, maxW = w * 0.5f)
+        val sub = when {
+            !live -> "from ${WidgetData.fmtTime(list.first().start)}"
+            st.ongoing != null -> "ends in ${WidgetData.fmtDuration(st.ongoing.end - now)}"
+            st.upcoming.isNotEmpty() -> "next in ${WidgetData.fmtDuration(st.upcoming.first().start - now)}"
+            else -> "all done"
+        }
+        val subP = tp(11f, if (live && st.ongoing != null) AMBER else W80, BLACK)
+        val subW = c.textR(sub, w - pad, pad + 14f, subP, w * 0.4f)
+        val count = if (list.size == 1) "1 class" else "${list.size} classes"
+        c.textL(count, pad + sw + 9f, pad + 14f, tp(11f, W60, MEDIUM), w - pad * 2 - sw - subW - 18f)
+
+        // Rows. When the list is taller than the widget it scrolls to what matters: from the class
+        // you are in (or the next one), with a note about what is hidden.
+        val top = pad + 30f
+        val gap = 5f
+        val minRow = 31f
+        var avail = h - pad - top + 2f
+        var shown = list
+        var footer: String? = null
+        if ((avail - gap * (list.size - 1)) / list.size < minRow) {
+            avail -= 16f
+            val k = ((avail + gap) / (minRow + gap)).toInt().coerceIn(1, list.size)
+            var s = if (!live) 0 else list.indexOfFirst { it.end > now }.let { if (it < 0) list.size - k else it }
+            s = min(s, list.size - k)
+            shown = list.subList(s, s + k)
+            val after = list.size - s - k
+            footer = listOfNotNull(
+                if (s > 0) "$s earlier" else null,
+                if (after > 0) "$after more" else null,
+            ).joinToString("  ·  ")
+        }
+        val rowH = min(50f, (avail - gap * (shown.size - 1)) / shown.size)
+        val two = rowH >= 38f
+        val ts = (rowH / 46f).coerceIn(0.85f, 1.08f)
+        val nextUp = if (live && st.ongoing == null) st.upcoming.firstOrNull() else null
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val r = min(14f, rowH / 2.4f)
+
+        shown.forEachIndexed { i, item ->
+            val y = top + i * (rowH + gap)
+            val past = live && item.end <= now
+            val ongoing = live && item.start <= now && now < item.end
+            val isNext = item === nextUp
+            val col = snap.colorFor(item.code)
+            val rect = RectF(pad, y, w - pad, y + rowH)
+
+            paint.style = Paint.Style.FILL
+            paint.color = when {
+                ongoing -> 0x40FFFFFF
+                past -> 0x0FFFFFFF
+                else -> W14
+            }
+            c.drawRoundRect(rect, r, r, paint)
+            if (ongoing) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 1.6f
+                paint.color = alpha(WHITE, 0xB0)
+                c.drawRoundRect(RectF(rect.left + 0.8f, rect.top + 0.8f, rect.right - 0.8f, rect.bottom - 0.8f), r, r, paint)
+                paint.style = Paint.Style.FILL
+            }
+            paint.color = alpha(col, if (past) 0x66 else 0xFF)
+            c.drawRoundRect(RectF(pad + 6f, y + 7f, pad + 9.5f, y + rowH - 7f), 2f, 2f, paint)
+
+            // What goes on the right: a sticker and a sub-line, a tick, or just the length.
+            val rightEdge = w - pad - 10f
+            var rightW = 0f
+            val lenP = tp(10f * ts, if (past) W60 else W80, MEDIUM)
+            val lenText = WidgetData.fmtDuration(item.end - item.start)
+            when {
+                ongoing || isNext -> {
+                    val label = if (ongoing) "NOW" else "NEXT"
+                    val subText = if (ongoing) "${WidgetData.fmtDuration(item.end - now)} left"
+                    else "in ${WidgetData.fmtDuration(item.start - now)}"
+                    val stickerW = tp(9f, INK, BLACK, 0.05f).measureText(label) + 18f
+                    if (two) {
+                        sticker(c, label, rightEdge - stickerW, y + rowH * 0.34f, AMBER, INK, size = 9f, rot = 0f)
+                        val sp = tp(9.5f * ts, W80, MEDIUM)
+                        val sw2 = c.textR(subText, rightEdge, y + rowH * 0.8f, sp, w * 0.3f)
+                        rightW = max(stickerW, sw2)
+                    } else {
+                        sticker(c, label, rightEdge - stickerW, y + rowH / 2f, AMBER, INK, size = 9f, rot = 0f)
+                        rightW = stickerW
+                    }
+                }
+                past -> {
+                    val cx = rightEdge - 8f
+                    val cy = y + rowH / 2f
+                    paint.color = alpha(GREEN, 0x55)
+                    c.drawCircle(cx, cy, 8.5f, paint)
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = 2f
+                    paint.strokeCap = Paint.Cap.ROUND
+                    paint.color = GREEN
+                    c.drawPath(
+                        Path().apply {
+                            moveTo(cx - 3.6f, cy + 0.2f); lineTo(cx - 1f, cy + 2.8f); lineTo(cx + 3.8f, cy - 2.6f)
+                        },
+                        paint,
+                    )
+                    paint.style = Paint.Style.FILL
+                    paint.strokeCap = Paint.Cap.BUTT
+                    rightW = 17f
+                }
+                else -> {
+                    val base = y + rowH / 2f - (lenP.ascent() + lenP.descent()) / 2f
+                    rightW = c.textR(lenText, rightEdge, base, lenP, w * 0.25f)
+                }
+            }
+
+            // Time column, then the class and where it is.
+            val tx = pad + 17f
+            val nameX = tx + 40f
+            val nameMax = rightEdge - rightW - 10f - nameX
+            val nameCol = if (past) W60 else WHITE
+            val startP = tp(12.5f * ts, nameCol, BLACK)
+            val endP = tp(9.5f * ts, W60, MEDIUM)
+            val nameP = tp(13f * ts, nameCol, BLACK)
+            val venueP = tp(10.5f * ts, if (past) alpha(WHITE, 0x55) else W60, MEDIUM)
+            val start = WidgetData.fmtTime(item.start).substringBefore(' ')
+            val end = WidgetData.fmtTime(item.end).substringBefore(' ')
+            if (two) {
+                c.textL(start, tx, y + rowH * 0.43f, startP)
+                c.textL(end, tx, y + rowH * 0.76f, endP)
+                c.textL(classTitle(item), nameX, y + rowH * 0.43f, nameP, nameMax)
+                c.textL(item.venue.ifBlank { WidgetData.fmtRange(item) }, nameX, y + rowH * 0.76f, venueP, nameMax)
+                if (ongoing && rowH >= 42f) {
+                    val x0 = nameX
+                    val x1 = rightEdge - rightW - 10f
+                    if (x1 - x0 > 30f) {
+                        val frac = ((now - item.start).toFloat() / max(1, item.end - item.start)).coerceIn(0f, 1f)
+                        paint.color = W25
+                        c.drawRoundRect(RectF(x0, y + rowH - 7f, x1, y + rowH - 4f), 1.5f, 1.5f, paint)
+                        paint.color = col
+                        c.drawRoundRect(RectF(x0, y + rowH - 7f, x0 + (x1 - x0) * frac, y + rowH - 4f), 1.5f, 1.5f, paint)
+                    }
+                }
+            } else {
+                val base = y + rowH / 2f - (nameP.ascent() + nameP.descent()) / 2f
+                c.textL(start, tx, base, startP)
+                val used = c.textL(classTitle(item), nameX, base, nameP, nameMax)
+                val room = nameMax - used - 8f
+                if (item.venue.isNotBlank() && room > 40f) c.textL(item.venue, nameX + used + 8f, base, venueP, room)
+            }
+        }
+        footer?.let { c.textL(it, pad + 4f, h - pad + 2f, tp(9.5f, W60, MEDIUM), w - pad * 2) }
+        return bmp
+    }
+
+    // ------------------------------------------------------------------
     // 2. Next class (2x2): sunset, a giant live countdown
     // ------------------------------------------------------------------
 
@@ -530,6 +709,7 @@ object WidgetRender {
     }
 
     private fun hint(c: CourseItem): String = when {
+        !c.counted -> "no data"
         c.bunk > 0 -> "skip ${c.bunk}"
         c.bunk < 0 -> "need ${-c.bunk}"
         else -> "on edge"
@@ -546,7 +726,8 @@ object WidgetRender {
 
         val pad = 14f
         val header = h >= 138f
-        val low = courses.count { it.percent < 75.0 }
+        val low = courses.count { it.counted && it.percent < 75.0 }
+        val waiting = courses.none { it.counted }
         var top = pad - 2f
 
         if (header) {
@@ -555,8 +736,8 @@ object WidgetRender {
             val aw = art(c, pic, w - pad + 4f, pad + artH + 4f, artH)
             val sw = sticker(c, "ATTENDANCE", pad, pad + 11f, MINT, 0xFF053B36.toInt(), size = 10f)
             if (w >= 230f) {
-                val label = if (low > 0) "$low below 75%" else "all above 75%"
-                val col = if (low > 0) ROSE else GREEN
+                val label = if (waiting) "no classes counted yet" else if (low > 0) "$low below 75%" else "all above 75%"
+                val col = if (waiting) W80 else if (low > 0) ROSE else GREEN
                 val tp = tp(10.5f, col, BLACK, 0.04f)
                 val tw = tp.measureText(label)
                 val px = w - pad - aw - tw - 22f
@@ -618,15 +799,15 @@ object WidgetRender {
             val y0 = top + gap + row * (cellH + gap)
             val cy = y0 + d / 2f
             val course = courses[i]
-            val col = statusColor(course.percent)
+            val col = if (course.counted) statusColor(course.percent) else W60
             val rect = RectF(cx - d / 2 + stroke / 2, cy - d / 2 + stroke / 2, cx + d / 2 - stroke / 2, cy + d / 2 - stroke / 2)
 
             ring.color = W25
             c.drawOval(rect, ring)
             ring.color = col
-            c.drawArc(rect, -90f, (course.percent.coerceIn(2.0, 100.0) * 3.6).toFloat(), false, ring)
+            if (course.counted) c.drawArc(rect, -90f, (course.percent.coerceIn(2.0, 100.0) * 3.6).toFloat(), false, ring)
 
-            c.textC(course.percent.roundToInt().toString(), cx, cy - (pctP.ascent() + pctP.descent()) / 2f, pctP)
+            c.textC(if (course.counted) course.percent.roundToInt().toString() else "–", cx, cy - (pctP.ascent() + pctP.descent()) / 2f, pctP)
             c.textC(courseLabel(course), cx, y0 + d + 12f, nameP, cellW - 4f)
             c.textC(hint(course), cx, y0 + d + 23f, tp(8.5f, col, BLACK), cellW - 2f)
         }
@@ -644,7 +825,7 @@ object WidgetRender {
 
         courses.forEachIndexed { i, course ->
             val cy = top + rowH * i + rowH / 2f
-            val col = statusColor(course.percent)
+            val col = if (course.counted) statusColor(course.percent) else W60
             p.color = col
             c.drawCircle(pad + 5f, cy, 3.4f, p)
             val label = if (course.lab && !course.name.contains("lab", true)) "${course.name} Lab" else course.name
@@ -653,13 +834,15 @@ object WidgetRender {
             p.color = W25
             c.drawRoundRect(RectF(barX0, cy - 3f, barX1, cy + 3f), 3f, 3f, p)
             p.color = col
-            val fill = barX0 + (barX1 - barX0) * (course.percent.coerceIn(3.0, 100.0) / 100.0).toFloat()
-            c.drawRoundRect(RectF(barX0, cy - 3f, fill, cy + 3f), 3f, 3f, p)
+            if (course.counted) {
+                val fill = barX0 + (barX1 - barX0) * (course.percent.coerceIn(3.0, 100.0) / 100.0).toFloat()
+                c.drawRoundRect(RectF(barX0, cy - 3f, fill, cy + 3f), 3f, 3f, p)
+            }
             p.color = WHITE
             val tx = barX0 + (barX1 - barX0) * 0.75f
             c.drawRoundRect(RectF(tx - 0.8f, cy - 5.5f, tx + 0.8f, cy + 5.5f), 0.8f, 0.8f, p)
 
-            c.textR("${course.percent.roundToInt()}%", pctRight, cy - (pctP.ascent() + pctP.descent()) / 2f, pctP)
+            c.textR(if (course.counted) "${course.percent.roundToInt()}%" else "–", pctRight, cy - (pctP.ascent() + pctP.descent()) / 2f, pctP)
             val hp = tp(9.5f, col, BLACK)
             c.textR(hint(course), right, cy - (hp.ascent() + hp.descent()) / 2f, hp)
         }

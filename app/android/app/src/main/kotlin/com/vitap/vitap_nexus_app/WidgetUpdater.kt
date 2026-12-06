@@ -9,6 +9,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.TypedValue
@@ -33,6 +34,7 @@ abstract class NexusWidgetProvider : AppWidgetProvider() {
 }
 
 class TimetableWidget : NexusWidgetProvider()
+class ScheduleWidget : NexusWidgetProvider()
 class NextClassWidget : NexusWidgetProvider()
 class AttendanceWidget : NexusWidgetProvider()
 class SkipCheckWidget : NexusWidgetProvider()
@@ -48,11 +50,13 @@ class WidgetTickReceiver : BroadcastReceiver() {
 object WidgetUpdater {
     private const val BOUNDARY_REQUEST = 7301
     private const val MARKER_REQUEST = 7302
+    private const val BACKUP_REQUEST = 7303
 
     private class Spec(val cls: Class<*>, val defW: Float, val defH: Float)
 
     private val specs = listOf(
         Spec(TimetableWidget::class.java, 320f, 150f),
+        Spec(ScheduleWidget::class.java, 320f, 260f),
         Spec(NextClassWidget::class.java, 155f, 150f),
         Spec(AttendanceWidget::class.java, 320f, 150f),
         Spec(SkipCheckWidget::class.java, 320f, 150f),
@@ -123,6 +127,7 @@ object WidgetUpdater {
 
         val (bitmap, desc) = when (cls) {
             TimetableWidget::class.java -> WidgetRender.timeline(snap, w, h, density, cal, art) to "Today's timetable"
+            ScheduleWidget::class.java -> WidgetRender.schedule(snap, w, h, density, cal, art) to "Full day timetable"
             AttendanceWidget::class.java -> WidgetRender.attendance(snap, w, h, density, art) to "Attendance by subject"
             SkipCheckWidget::class.java -> WidgetRender.skipCheck(snap, w, h, density, cal, art) to "Skip check"
             else -> WidgetRender.exam(snap, w, h, density, cal, art) to "Exam countdown"
@@ -185,6 +190,7 @@ object WidgetUpdater {
         val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         am.cancel(tick(ctx, BOUNDARY_REQUEST))
         am.cancel(tick(ctx, MARKER_REQUEST))
+        am.cancel(tick(ctx, BACKUP_REQUEST))
     }
 
     /**
@@ -210,7 +216,18 @@ object WidgetUpdater {
             }
         }
         val boundaryMs = nowMs + (nextSecs - nowSecs).coerceAtLeast(20) * 1000L
-        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, boundaryMs, tick(ctx, BOUNDARY_REQUEST))
+        // The countdown must never run past zero on screen, so this alarm has to be on time. Use an
+        // exact alarm when the phone allows it; otherwise a one-second window, which fires on time
+        // whenever the phone is awake. A second alarm a few seconds later is the safety net for
+        // when the phone was dozing and the first one was held back.
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+        try {
+            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, boundaryMs, tick(ctx, BOUNDARY_REQUEST))
+            else am.setWindow(AlarmManager.RTC_WAKEUP, boundaryMs, 1000L, tick(ctx, BOUNDARY_REQUEST))
+        } catch (_: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, boundaryMs, tick(ctx, BOUNDARY_REQUEST))
+        }
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, boundaryMs + 3000L, tick(ctx, BACKUP_REQUEST))
 
         if (active) {
             am.set(AlarmManager.RTC, nowMs + 4 * 60 * 1000L, tick(ctx, MARKER_REQUEST))

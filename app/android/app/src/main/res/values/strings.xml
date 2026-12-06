@@ -3,6 +3,8 @@
     <string name="app_name">VITAP Nexus</string>
     <string name="widget_timetable_name">Day timeline</string>
     <string name="widget_timetable_desc">Your current class, what\'s next, and the whole day as a live timeline.</string>
+    <string name="widget_schedule_name">Full day</string>
+    <string name="widget_schedule_desc">Every class of today as a clear card: time, subject and room, with the current one highlighted.</string>
     <string name="widget_next_class_name">Next class</string>
     <string name="widget_next_class_desc">A live countdown ring to your next class.</string>
     <string name="widget_attendance_name">Attendance</string>

@@ -22,7 +22,10 @@ data class CourseItem(
     val attended: Int = 0,
     val total: Int = 0,
     val lab: Boolean = false,
-)
+) {
+    /** False for a subject VTOP lists but has not counted any class for yet. */
+    val counted: Boolean get() = total > 0
+}
 
 data class ExamItem(
     val name: String,
@@ -145,7 +148,7 @@ object WidgetData {
                     CourseItem(
                         c.optString("n"),
                         c.optString("c"),
-                        c.optDouble("p"),
+                        c.optDouble("p", 0.0),
                         c.optInt("b"),
                         c.optInt("a"),
                         c.optInt("t"),

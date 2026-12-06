@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vitap_nexus_app/providers/vtop_providers.dart';
 import 'package:vitap_nexus_app/screens/exam_war_room_screen.dart';
-import 'package:vitap_nexus_app/screens/focus_timer_screen.dart';
 import 'package:vitap_nexus_app/services/storage_service.dart';
 import 'package:vitap_nexus_app/services/war_room_store.dart';
 
@@ -44,29 +43,9 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(find.text('War room'), findsOneWidget);
     expect(find.textContaining('Operating Systems in 4 days'), findsOneWidget);
-    expect(find.text('Focus'), findsWidgets);
+    expect(find.text('Done'), findsWidgets);
     expect(find.text('Needs work'), findsOneWidget); // Calculus: 5 of 20
     expect(t.takeException(), isNull);
-  });
-
-  testWidgets('the focus timer returns the minutes when stopped', (t) async {
-    int? result;
-    await t.pumpWidget(MaterialApp(
-      home: Builder(
-        builder: (c) => TextButton(
-          onPressed: () async => result = await Navigator.of(c).push<int>(MaterialPageRoute(builder: (_) => const FocusTimerScreen(subject: 'Calculus', minutes: 25))),
-          child: const Text('go'),
-        ),
-      ),
-    ));
-    await t.tap(find.text('go'));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 700));
-    expect(find.text('Calculus'), findsOneWidget);
-    expect(find.textContaining('24:'), findsOneWidget);
-    await t.tap(find.textContaining('Stop and keep'));
-    await t.pumpAndSettle();
-    expect(result, 0);
   });
 
   test('focus minutes add up per day and topics survive a restart', () async {

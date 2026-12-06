@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../theme/app_theme.dart';
+import '../../utils/otp_code.dart';
 
 /// Shared building blocks for the sign-in flow (login, welcome tour, OTP).
 ///
@@ -254,132 +256,101 @@ class AuthPulseBadge extends StatelessWidget {
 // OTP code cells
 // ---------------------------------------------------------------------------
 
-enum OtpCellsState { idle, error, success }
+enum OtpFieldState { idle, error, success }
 
-/// Six separate cells in a 3 + 3 grouping. Purely visual: the caller owns the
-/// real (invisible) text field and passes the current [code] in.
-class OtpCodeCells extends StatelessWidget {
-  final String code;
-  final bool hasFocus;
-  final bool dimmed;
-  final OtpCellsState state;
+/// The box where the emailed code goes. VTOP's code mixes letters and digits, keeps capitals, may
+/// contain a dash and has no fixed length, so this is one ordinary text field in a large
+/// monospaced style (like the code in the email) rather than a row of fixed cells.
+class OtpCodeField extends StatelessWidget {
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final bool enabled;
+  final OtpFieldState state;
 
   /// Bump this to replay the "wrong code" shake.
   final int shakeTick;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onSubmitted;
 
-  const OtpCodeCells({
+  const OtpCodeField({
     super.key,
-    required this.code,
-    required this.hasFocus,
-    this.dimmed = false,
-    this.state = OtpCellsState.idle,
+    required this.controller,
+    required this.focusNode,
+    required this.onChanged,
+    required this.onSubmitted,
+    this.enabled = true,
+    this.state = OtpFieldState.idle,
     this.shakeTick = 0,
   });
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final focused = focusNode.hasFocus && state == OtpFieldState.idle;
 
-    Widget cell(int i) {
-      final char = i < code.length ? code[i] : '';
-      final filled = char.isNotEmpty;
-      final active = hasFocus &&
-          state == OtpCellsState.idle &&
-          (i == code.length || (code.length == 6 && i == 5));
+    final Color border = switch (state) {
+      OtpFieldState.error => p.red.withValues(alpha: 0.75),
+      OtpFieldState.success => p.green.withValues(alpha: 0.8),
+      OtpFieldState.idle => focused ? p.blue : p.line,
+    };
+    final Color fill = switch (state) {
+      OtpFieldState.error => Color.alphaBlend(p.red.withValues(alpha: 0.06), p.surface),
+      OtpFieldState.success => Color.alphaBlend(p.green.withValues(alpha: 0.08), p.surface),
+      OtpFieldState.idle => focused ? Color.alphaBlend(p.blue.withValues(alpha: 0.06), p.surface) : p.soft,
+    };
 
-      final Color border = switch (state) {
-        OtpCellsState.error => p.red.withValues(alpha: 0.75),
-        OtpCellsState.success => p.green.withValues(alpha: 0.8),
-        OtpCellsState.idle => active
-            ? p.blue
-            : (filled ? p.ink.withValues(alpha: 0.28) : p.line),
-      };
-      final Color fill = switch (state) {
-        OtpCellsState.error => Color.alphaBlend(p.red.withValues(alpha: 0.06), p.surface),
-        OtpCellsState.success => Color.alphaBlend(p.green.withValues(alpha: 0.08), p.surface),
-        OtpCellsState.idle =>
-          active ? Color.alphaBlend(p.blue.withValues(alpha: 0.06), p.surface) : p.soft,
-      };
-
-      return Expanded(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOut,
-          height: 60,
-          margin: const EdgeInsets.symmetric(horizontal: 3.5),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: border, width: active ? 1.6 : 1.1),
-          ),
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 150),
-            transitionBuilder: (child, a) => ScaleTransition(
-              scale: Tween(begin: 0.8, end: 1.0)
-                  .animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
-              child: FadeTransition(opacity: a, child: child),
-            ),
-            child: filled
-                ? Text(
-                    char,
-                    key: ValueKey('d$i$char'),
-                    style: GoogleFonts.bricolageGrotesque(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      color: state == OtpCellsState.success ? p.green : p.ink,
-                      height: 1,
-                    ),
-                  )
-                : active
-                    ? Container(
-                        key: const ValueKey('caret'),
-                        width: 2,
-                        height: 22,
-                        decoration: BoxDecoration(
-                          color: p.blue,
-                          borderRadius: BorderRadius.circular(1),
-                        ),
-                      )
-                        .animate(onPlay: (c) => c.repeat(reverse: true))
-                        .fade(begin: 1, end: 0.15, duration: 520.ms)
-                    : const SizedBox.shrink(key: ValueKey('empty')),
-          ),
+    Widget box = AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOut,
+      height: 68,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: border, width: focused ? 1.6 : 1.1),
+      ),
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        autofocus: true,
+        enabled: enabled,
+        textAlign: TextAlign.center,
+        // the plain text keyboard, with no suggestions or auto-capitals changing the code
+        keyboardType: TextInputType.visiblePassword,
+        textCapitalization: TextCapitalization.none,
+        autocorrect: false,
+        enableSuggestions: false,
+        textInputAction: TextInputAction.done,
+        autofillHints: const [AutofillHints.oneTimeCode],
+        maxLength: OtpCode.maxLength,
+        // no input filter: the code is random, so every character is allowed
+        inputFormatters: [LengthLimitingTextInputFormatter(OtpCode.maxLength)],
+        cursorColor: p.blue,
+        onChanged: onChanged,
+        onSubmitted: (_) => onSubmitted(),
+        style: GoogleFonts.dmMono(
+          fontSize: 26,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 2.5,
+          color: state == OtpFieldState.success ? p.green : p.ink,
         ),
-      );
-    }
-
-    Widget row = Row(
-      children: [
-        cell(0),
-        cell(1),
-        cell(2),
-        Container(
-          width: 10,
-          height: 2,
-          margin: const EdgeInsets.symmetric(horizontal: 5),
-          decoration: BoxDecoration(
-            color: p.line,
-            borderRadius: BorderRadius.circular(1),
-          ),
+        decoration: InputDecoration(
+          counterText: '',
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          hintText: 'Code from the email',
+          hintStyle: GoogleFonts.dmSans(fontSize: 15, letterSpacing: 0, fontWeight: FontWeight.w600, color: p.inkMuted),
         ),
-        cell(3),
-        cell(4),
-        cell(5),
-      ],
+      ),
     );
 
     if (shakeTick > 0) {
-      row = row
-          .animate(key: ValueKey('shake$shakeTick'))
-          .shakeX(hz: 5, amount: 5, duration: 380.ms, curve: Curves.easeOut);
+      box = box.animate(key: ValueKey('shake$shakeTick')).shakeX(hz: 5, amount: 5, duration: 380.ms, curve: Curves.easeOut);
     }
-
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 180),
-      opacity: dimmed ? 0.55 : 1,
-      child: row,
-    );
+    return box;
   }
 }
 

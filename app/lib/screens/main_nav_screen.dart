@@ -3,7 +3,11 @@ import '../widgets/liquid_capsule.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../services/storage_service.dart';
+import '../social/message_alerts.dart';
 import '../theme/app_theme.dart';
+import '../widgets/mode_switch.dart';
+import 'social_screen.dart';
 import 'attendance_screen.dart';
 import 'today_screen.dart';
 import 'marks_screen.dart';
@@ -17,7 +21,7 @@ class MainNavScreen extends StatefulWidget {
   State<MainNavScreen> createState() => _MainNavScreenState();
 }
 
-class _MainNavScreenState extends State<MainNavScreen> {
+class _MainNavScreenState extends State<MainNavScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
   final List<int> _tabRevisions = [0, 0, 0, 0, 0];
   late final List<Widget> _screens;
@@ -40,6 +44,26 @@ class _MainNavScreenState extends State<MainNavScreen> {
       const SizedBox.shrink(),
       const SizedBox.shrink(),
     ];
+    WidgetsBinding.instance.addObserver(this);
+    _openIfFromAlert();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _openIfFromAlert();
+  }
+
+  /// Tapping a friend-message alert opens the app on the Social side.
+  Future<void> _openIfFromAlert() async {
+    if (await MessageAlerts.openedFromAlert() && StorageService.socialEnabled.value && mounted) {
+      AppMode.social.value = true;
+    }
   }
 
   Widget _buildScreen(int index) {
@@ -93,22 +117,44 @@ class _MainNavScreenState extends State<MainNavScreen> {
   @override
   Widget build(BuildContext context) {
     final palette = AppPalette.of(context);
-    return PopScope(
-      canPop: _currentIndex == 0,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        // If user is not on Dashboard (Tab 0), back press returns to Dashboard at top
-        if (_currentIndex != 0) {
-          _onTabSelected(0);
-        }
-      },
-      child: Scaffold(
-        backgroundColor: palette.paper,
-        body: IndexedStack(
-          index: _currentIndex,
-          children: List.generate(_navItems.length, (i) => _getScreen(i)),
+    return ValueListenableBuilder<bool>(
+      valueListenable: AppMode.social,
+      builder: (context, social, _) => PopScope(
+        canPop: !social && _currentIndex == 0,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          // Back from Social returns to Campus; back from another tab returns to Home.
+          if (social) {
+            AppMode.social.value = false;
+          } else if (_currentIndex != 0) {
+            _onTabSelected(0);
+          }
+        },
+        child: Scaffold(
+          backgroundColor: palette.paper,
+          body: Column(children: [
+            SafeArea(bottom: false, child: const Padding(padding: EdgeInsets.only(top: 6, bottom: 8), child: ModeSwitch())),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                // Campus stays alive underneath; Social is only built while it is showing, so
+                // nothing talks to the server while you are on Campus.
+                child: IndexedStack(
+                  index: social ? 1 : 0,
+                  children: [
+                    IndexedStack(
+                      index: _currentIndex,
+                      children: List.generate(_navItems.length, (i) => _getScreen(i)),
+                    ),
+                    social ? const SocialScreen() : const SizedBox.shrink(),
+                  ],
+                ),
+              ),
+            ),
+          ]),
+          bottomNavigationBar: social ? null : _buildNavigationBar(palette),
         ),
-        bottomNavigationBar: _buildNavigationBar(palette),
       ),
     );
   }

@@ -43,6 +43,21 @@ class MainActivity : FlutterActivity() {
                         )
                         result.success(Reminders.canNotify(applicationContext))
                     }
+                    "saveImage" -> {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val name = call.argument<String>("name") ?: "nexus_photo"
+                        result.success(if (bytes == null) false else GallerySave.save(applicationContext, bytes, name))
+                    }
+                    "pushToken" -> fetchPushToken(result)
+                    "takeOpenSocial" -> {
+                        val open = openSocial
+                        openSocial = false
+                        result.success(open)
+                    }
+                    "clearMessageAlerts" -> {
+                        MessageAlerts.clear(applicationContext)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -65,6 +80,34 @@ class MainActivity : FlutterActivity() {
     }
 
     private var pendingNotificationResult: MethodChannel.Result? = null
+
+    /** Set when the app was opened by tapping a friend-message alert. */
+    private var openSocial = false
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        noteIntent(intent)
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        noteIntent(intent)
+    }
+
+    private fun noteIntent(i: android.content.Intent?) {
+        if (i?.getStringExtra(MessageAlerts.OPEN_EXTRA) == "social") openSocial = true
+    }
+
+    /** This phone's push address, or null when this build has no Firebase config. */
+    private fun fetchPushToken(result: MethodChannel.Result) {
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().token.addOnCompleteListener { t ->
+                result.success(if (t.isSuccessful) t.result else null)
+            }
+        } catch (e: Exception) {
+            result.success(null)
+        }
+    }
 
     /** Asks for the notification permission (Android 13+). Answers true once notifications can be shown. */
     private fun requestNotifications(result: MethodChannel.Result) {

@@ -1,3 +1,4 @@
+import '../utils/otp_code.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -1415,7 +1416,7 @@ class _AssignmentsScreenState extends ConsumerState<AssignmentsScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'VTOP sent a 6-digit OTP to your university email to confirm overwriting "$assignmentTitle" with "$fileName".',
+                      'VTOP sent a code to your university email to confirm overwriting "$assignmentTitle" with "$fileName".',
                       style: GoogleFonts.dmSans(
                         fontSize: 13.5,
                         color: palette.inkSoft,
@@ -1426,24 +1427,24 @@ class _AssignmentsScreenState extends ConsumerState<AssignmentsScreen> {
                     TextField(
                       controller: otpCtrl,
                       autofocus: true,
-                      keyboardType: TextInputType.number,
-                      maxLength: 6,
-                      inputFormatters: [
-                        FilteringTextInputFormatter.digitsOnly,
-                        LengthLimitingTextInputFormatter(6),
-                      ],
-                      style: GoogleFonts.bricolageGrotesque(
+                      keyboardType: TextInputType.visiblePassword,
+                      textCapitalization: TextCapitalization.none,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      maxLength: OtpCode.maxLength,
+                      inputFormatters: [LengthLimitingTextInputFormatter(OtpCode.maxLength)],
+                      style: GoogleFonts.dmMono(
                         fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 6,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 2.5,
                         color: palette.ink,
                       ),
                       decoration: InputDecoration(
                         counterText: '',
-                        hintText: '6-DIGIT OTP',
-                        hintStyle: GoogleFonts.bricolageGrotesque(
-                          fontSize: 13,
-                          letterSpacing: 2,
+                        hintText: 'Code from the email',
+                        hintStyle: GoogleFonts.dmSans(
+                          fontSize: 14,
+                          letterSpacing: 0,
                           color: palette.inkMuted,
                         ),
                         filled: true,
@@ -1487,11 +1488,11 @@ class _AssignmentsScreenState extends ConsumerState<AssignmentsScreen> {
                               onPressed: isSubmitting
                                   ? null
                                   : () async {
-                                      final code = otpCtrl.text.trim();
-                                      if (code.length < 6) {
+                                      final code = OtpCode.forSubmit(otpCtrl.text);
+                                      if (!OtpCode.isEnough(code)) {
                                         setSheetState(
                                           () => errorText =
-                                              'Please enter all 6 digits.',
+                                              'Enter the whole code from the email, exactly as written.',
                                         );
                                         return;
                                       }

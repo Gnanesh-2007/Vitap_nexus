@@ -120,6 +120,7 @@ class StorageService {
     try {
       _prefs = await SharedPreferences.getInstance();
       calmMode.value = _prefs!.getBool('calm_mode') ?? false;
+      socialEnabled.value = _prefs!.getBool('social_enabled') ?? false;
       secretUnlocked.value = _prefs!.getBool('secret_unlocked') ?? false;
       nebulaEnergy.value = _prefs!.getDouble('nebula_energy') ?? 0.5;
 
@@ -1036,6 +1037,14 @@ class StorageService {
 
   /// How lively the nebula is, 0..1 (set from the Lab).
   static final ValueNotifier<double> nebulaEnergy = ValueNotifier<double>(0.5);
+
+  /// Social mode: off by default. Only while it is on does the app ever contact a social server.
+  static final ValueNotifier<bool> socialEnabled = ValueNotifier<bool>(false);
+
+  static Future<void> setSocialEnabled(bool on) async {
+    socialEnabled.value = on;
+    await (await _getPrefs()).setBool('social_enabled', on);
+  }
 
   static Future<void> setCalmMode(bool on) async {
     calmMode.value = on;

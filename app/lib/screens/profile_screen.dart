@@ -23,10 +23,8 @@ import '../widgets/sheet_kit.dart';
 import '../widgets/tilt_card.dart';
 import '../widgets/widget_character_sheet.dart';
 import 'cgpa_calculator_screen.dart';
-import 'diagnostics_screen.dart';
 import 'goal_screen.dart';
 import 'exam_war_room_screen.dart';
-import 'secret_lab_screen.dart';
 import '../utils/secret_gesture.dart';
 import 'login_screen.dart';
 import 'onboarding_screen.dart';
@@ -69,13 +67,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       [for (final t in NexusSeedTheme.values) if (t != NexusSeedTheme.hokage || StorageService.secretUnlocked.value) t];
 
   void _unlockSecret() {
-    if (StorageService.secretUnlocked.value) {
-      _open(const SecretLabScreen());
-      return;
-    }
+    if (StorageService.secretUnlocked.value) return;
     HapticFeedback.heavyImpact();
     StorageService.setSecretUnlocked(true);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Something hidden just opened. Look at Switches and Colours.')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Something hidden just opened. Look at Colours.')));
     setState(() {});
   }
 
@@ -514,16 +509,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       },
                     ),
                   ),
-                  if (StorageService.secretUnlocked.value)
-                    _SwitchTile(
-                      icon: Icons.science_rounded,
-                      title: 'The Lab',
-                      status: 'Hidden',
-                      on: true,
-                      accent: accent,
-                      chevron: true,
-                      onTap: () => _open(const SecretLabScreen()),
-                    ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -576,7 +561,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   _ToolChip(icon: Icons.flag_rounded, label: 'Goals', onTap: () => _open(GoalScreen(initialData: _gradeHistory()))),
                   _ToolChip(icon: Icons.calculate_rounded, label: 'CGPA lab', onTap: () => _open(const CgpaCalculatorScreen())),
                   _ToolChip(icon: Icons.public_rounded, label: 'VTOP in the app', onTap: () => _open(const VtopWebViewScreen())),
-                  _ToolChip(icon: Icons.speed_rounded, label: 'Connection check', onTap: () => _open(const DiagnosticsScreen())),
                   _ToolChip(icon: Icons.auto_awesome_rounded, label: 'Replay the tour', onTap: () => _open(const OnboardingScreen(isReplay: true))),
                 ],
               ),

@@ -18,7 +18,6 @@ import '../screens/outings_screen.dart';
 import '../screens/biometric_screen.dart';
 import '../screens/payments_screen.dart';
 import '../screens/mentor_screen.dart';
-import '../screens/diagnostics_screen.dart';
 import '../screens/profile_screen.dart';
 import '../screens/journey_screen.dart';
 
@@ -181,14 +180,6 @@ class _NexusCommandPaletteModalState extends State<NexusCommandPaletteModal> {
       icon: Icons.badge_outlined,
       builder: () => const FacultyScreen(),
       keywords: ['professors', 'faculty', 'teachers', 'cabin', 'email', 'dean'],
-    ),
-    _CommandDestination(
-      title: 'System Diagnostics & Gateway Benchmark',
-      subtitle: 'Live roundtrip latency, disk tiers, and storage telemetry',
-      category: 'SYSTEM',
-      icon: Icons.speed_rounded,
-      builder: () => const DiagnosticsScreen(),
-      keywords: ['diagnostics', 'ping', 'latency', 'benchmark', 'cache', 'storage'],
     ),
     _CommandDestination(
       title: 'Profile Settings & Dark Appearance',

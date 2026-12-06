@@ -99,6 +99,16 @@ class WidgetRenderTest {
         save("timeline_min", WidgetRender.timeline(s, 250f, 110f, density, at(10, 25), art))
         save("timeline_null", WidgetRender.timeline(null, 330f, 150f, density, at(10, 25), art))
 
+        // Full day: in class, between classes, done, free day, a long day squeezed small, nothing synced.
+        save("schedule_inclass", WidgetRender.schedule(s, 330f, 260f, density, at(10, 25), art))
+        save("schedule_free", WidgetRender.schedule(s, 330f, 260f, density, at(12, 40), art))
+        save("schedule_done", WidgetRender.schedule(s, 330f, 260f, density, at(18, 5), art))
+        save("schedule_sunday", WidgetRender.schedule(s, 330f, 260f, density, at(11, 0, Calendar.SUNDAY), art))
+        save("schedule_short", WidgetRender.schedule(s, 330f, 150f, density, at(10, 25), art))
+        save("schedule_tiny", WidgetRender.schedule(s, 250f, 110f, density, at(15, 10), art))
+        save("schedule_fri", WidgetRender.schedule(s, 330f, 200f, density, at(10, 25, Calendar.FRIDAY), art))
+        save("schedule_null", WidgetRender.schedule(null, 330f, 260f, density, at(10, 25), art))
+
         // Next class.
         save("next_inclass", WidgetRender.nextClass(s, 155f, 150f, density, at(10, 25), art, previewTimer = "24:35").bitmap)
         save("next_soon", WidgetRender.nextClass(s, 155f, 150f, density, at(10, 55), art, previewTimer = "04:35").bitmap)
@@ -111,6 +121,17 @@ class WidgetRenderTest {
         save("attendance_good", WidgetRender.attendance(allGood(s), 330f, 150f, density, art))
         save("attendance_tall", WidgetRender.attendance(s, 330f, 250f, density, art))
         save("attendance_min", WidgetRender.attendance(s, 250f, 110f, density, art))
+
+        // Early in a semester: every subject is listed but no class has been counted yet.
+        fun none(c: CourseItem) = c.copy(percent = 0.0, bunk = 0, attended = 0, total = 0)
+        val fresh = Snapshot(s.accent, s.days, null, 0, 0, s.courses.map(::none), s.exams)
+        save("attendance_nodata", WidgetRender.attendance(fresh, 330f, 150f, density, art))
+        save("attendance_nodata_tall", WidgetRender.attendance(fresh, 330f, 250f, density, art))
+        save("attendance_nodata_min", WidgetRender.attendance(fresh, 250f, 110f, density, art))
+        val mixed = Snapshot(s.accent, s.days, 80.0, 100, 125, s.courses.mapIndexed { i, c -> if (i % 3 == 0) none(c) else c }, s.exams)
+        save("attendance_mixed", WidgetRender.attendance(mixed, 330f, 150f, density, art))
+        save("attendance_mixed_tall", WidgetRender.attendance(mixed, 330f, 250f, density, art))
+        save("skip_nodata", WidgetRender.skipCheck(fresh, 330f, 150f, density, at(9, 55), art))
 
         // Skip check.
         save("skip", WidgetRender.skipCheck(s, 330f, 150f, density, at(9, 55), art))
@@ -176,6 +197,7 @@ class WidgetRenderTest {
         fun preview(name: String, bmp: Bitmap) =
             File(res, "widget_preview_$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         preview("timetable", WidgetRender.timeline(s, 330f, 150f, 2f, at(10, 25), art))
+        preview("schedule", WidgetRender.schedule(s, 330f, 260f, 2f, at(10, 25), art))
         preview("next_class", WidgetRender.nextClass(s, 155f, 150f, 2f, at(10, 25), art, previewTimer = "24:35").bitmap)
         preview("attendance", WidgetRender.attendance(s, 330f, 150f, 2f, art))
         preview("skip_check", WidgetRender.skipCheck(s, 330f, 150f, 2f, at(9, 55), art))
