@@ -1,4 +1,4 @@
-﻿<p align="center">
+<p align="center">
   <img src="docs/banner-v2.png" alt="VITAP Nexus" width="100%">
 </p>
 
@@ -22,7 +22,7 @@ An offline-first Android client for **VTOP**, the VIT-AP University student port
 
 ## Contents
 
-[Install](#install) · [Highlights](#highlights) · [Screenshots](#screenshots) · [Widgets](#home-screen-widgets) · [Features](#features) · [Architecture](#architecture) · [Build from source](#build-from-source) · [Privacy and security](#privacy-and-security) · [Roadmap](#roadmap) · [Acknowledgements](#acknowledgements) · [License](#license)
+[Install](#install) · [Highlights](#highlights) · [Screenshots](#screenshots) · [Widgets](#home-screen-widgets) · [Features](#features) · [Friends mode](#friends-mode-optional) · [Architecture](#architecture) · [Build from source](#build-from-source) · [Privacy and security](#privacy-and-security) · [Roadmap](#roadmap) · [Acknowledgements](#acknowledgements) · [License](#license)
 
 ## Install
 
@@ -37,10 +37,11 @@ The APK targets 64-bit ARM phones, which covers almost every Android phone sold 
 | | |
 | :--- | :--- |
 | **Fast and offline** | Cached data appears instantly and refreshes in the background. The timetable, attendance, marks and exams stay available without a connection. |
-| **No middleman** | A Rust engine signs in to VTOP and parses the pages on your device. There is no Nexus server and no analytics. |
+| **No middleman** | A Rust engine signs in to VTOP and parses the pages on your device. Your VTOP data never touches a Nexus server, and there is no analytics. |
 | **Direct answers** | What is happening now, whether the next class is safe to skip, and how a grade changes your CGPA. |
 | **Planning tools** | Exam war room with a study plan, focus timer and streak. Goal planner for a target CGPA. |
 | **Home-screen widgets** | Five widgets drawn natively, kept current by the system clock even when the app is closed. |
+| **Friends (optional)** | Chat with classmates, end-to-end encrypted, and see who is free between classes. Off until you turn it on. |
 | **Private by design** | The password lives in the Android Keystore. Optional app lock with biometrics or a PIN, and a mode that hides CGPA. |
 
 ## Screenshots
@@ -93,6 +94,19 @@ To add one: sign in once and let the app sync, then long-press the home screen, 
 - Widget characters: a bundled character, your own pictures, or none. Pictures you add can be removed individually or all at once.
 - Biometric unlock with a PIN fallback, and in-app handling of the email OTP that VTOP may ask for.
 
+## Friends mode (optional)
+
+A private, invite-by-username layer for you and your classmates. It is off until you create a Social account in the app, and everything else in Nexus works without it.
+
+- **Requests by username.** Nobody appears in your list until they accept. You can block and report.
+- **End-to-end encrypted chat.** Messages are encrypted on your phone (X25519, HKDF-SHA256, AES-256-GCM) and only your friend's phone can read them. The server stores ciphertext.
+- **Chat that feels finished:** sent, delivered and read ticks, typing indicator, unread badges, replies, emoji reactions, and delete for everyone.
+- **Photos.** Send from the gallery or camera. They are resized and encrypted on your phone, can be saved to the gallery, and expire after 30 days.
+- **Free time.** Let a friend see the hours you are in class, and see who is free right now. Subjects and rooms are never shared, and the hours are encrypted like chat.
+- **Message alerts.** A push notification says who wrote, never what. The text is only ever decrypted on your phone.
+- **Safety.** A warning appears if a friend's encryption key changes, and a recovery code restores your account, friends and history on a new phone.
+
+It is Android only, and one account lives on one phone at a time. The full list of what the server can and cannot see is in [PRIVACY.md](app/PRIVACY.md). To run your own server, use [`app/supabase/schema.sql`](app/supabase/schema.sql) and follow [`app/supabase/PUSH_SETUP.md`](app/supabase/PUSH_SETUP.md).
 ## Architecture
 
 ```
@@ -117,6 +131,7 @@ To add one: sign in once and let the app sync, then long-press the home screen, 
 - **Offline-first cache.** Each feature has its own freshness window, for example 15 minutes for attendance and 8 hours for the timetable. The interface shows cached data first, then refreshes.
 - **Single-flight sign-in.** Several screens asking at once share one VTOP sign-in, which avoids duplicate logins and duplicate OTP emails.
 - **Pure, tested logic.** The skip verdict, grade planner, study plan and semester grouping are plain Dart modules with unit tests.
+- **Friends backend.** An optional Supabase project (anonymous sign-in, row-level security, realtime for typing and read signals, private storage for photos) plus one edge function that sends push alerts through Firebase. It is the only server Nexus ever talks to, and only when you use Friends mode.
 - **Widgets.** The app writes a compact JSON snapshot. Kotlin draws each widget to a bitmap, and a JVM test renders every widget to PNG for the images above.
 
 | Layer | Technology |
@@ -166,7 +181,7 @@ cd android && ./gradlew :app:testDebugUnitTest --tests "*WidgetRenderTest*"
 
 ## Privacy and security
 
-- **Direct connection.** The app talks to VTOP from your device. There is no Nexus server, no analytics, and no account operated by this project.
+- **Direct connection.** The app talks to VTOP from your device. Your VTOP data never goes through a Nexus server, there is no analytics, and signing in needs no account with this project. Only the optional Friends mode uses a server, and it cannot read your messages or any VTOP data (see [PRIVACY.md](app/PRIVACY.md)).
 - **Local storage.** Credentials and cached data stay on the device. Credentials are sent only to VTOP, when signing in.
 - **Password storage.** The saved password is held in the Android Keystore (`flutter_secure_storage`) and nowhere else. If the Keystore is unavailable, it stays in memory for that session and you sign in again at the next launch. Older installs that kept a plain copy are migrated and the copy is deleted.
 - **Reminders.** Local notifications scheduled on the device. They are off by default and ask for notification permission only when you turn them on.
@@ -179,10 +194,12 @@ If you find a security problem, please contact the maintainer privately rather t
 - [x] Password stored only in secure storage
 - [x] Class and exam reminders (optional)
 - [x] Goal planner, exam war room with focus timer and streak
+- [x] Friends mode: encrypted chat, photos, reactions, free-time sharing, message alerts
 - [ ] Daily study reminder for the war room
 - [ ] Class notes vault
 - [ ] Leave planner: projected attendance for a planned absence
 - [ ] End-of-semester summary
+- [ ] Group chats and message search
 - [ ] iOS home-screen widgets (SwiftUI)
 
 ## Acknowledgements
