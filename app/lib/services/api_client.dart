@@ -453,6 +453,12 @@ class ApiClient {
     throw Exception('Unable to complete VTOP request after retries.');
   }
 
+  /// True when a screen may load data without the student asking: the demo, or a session that
+  /// is already signed in. Otherwise fetching would sign in to VTOP, which emails a code.
+  bool canFetchQuietly(String username) =>
+      DemoData.isDemo(username.trim().toUpperCase()) ||
+      (_isRustAuthenticated && _rustClient != null);
+
   /// Single-flight session renewal / establishment shared across providers.
   Future<bool> ensureSession(String username, String password) async {
     if (DemoData.isDemo(username)) return true;

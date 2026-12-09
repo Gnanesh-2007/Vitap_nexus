@@ -1,6 +1,3 @@
-import '../widgets/mark_target.dart';
-import '../widgets/count_up.dart';
-import '../utils/planning.dart';
 import '../widgets/skeleton.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -388,10 +385,7 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           t.max > 0
-                              ? CountUp(
-                                  value: t.earned,
-                                  format: (v) => v == t.earned ? _w(t.earned) : _w((v * 10).round() / 10),
-                                  style: GoogleFonts.bricolageGrotesque(fontSize: 22, fontWeight: FontWeight.w800, height: 1, color: p.ink),
+                              ? Text(_w(t.earned), style: GoogleFonts.bricolageGrotesque(fontSize: 22, fontWeight: FontWeight.w800, height: 1, color: p.ink),
                                 )
                               : Text('—', style: GoogleFonts.bricolageGrotesque(fontSize: 22, fontWeight: FontWeight.w800, height: 1, color: p.ink)),
                           if (t.max > 0)
@@ -442,7 +436,7 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [_buildTable(details, t), if (details.isNotEmpty) MarkTargetPanel(target: MarkTarget.from(details))],
+                      children: [_buildTable(details, t)],
                     ),
                   )
                 : const SizedBox(width: double.infinity),
@@ -496,17 +490,11 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(5),
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: r),
-                duration: const Duration(milliseconds: 600),
-                curve: Curves.easeOutCubic,
-                builder: (_, v, _) => LinearProgressIndicator(
-                  value: v,
+              child: LinearProgressIndicator(value: r,
                   minHeight: 4,
                   backgroundColor: p.line,
                   valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.primary),
                 ),
-              ),
             ),
           ],
         ),

@@ -655,8 +655,8 @@ final allDataProvider = FutureProvider<Map<String, dynamic>>((ref) async {
     return Map<String, dynamic>.from(disk);
   }
 
-  if (!auth.isAuthenticated || auth.username == null || auth.password == null) {
-    throw Exception('Please log in to view your dashboard data.');
+  if (!auth.isAuthenticated || auth.username == null || auth.password == null || !apiService.canFetchQuietly(auth.username!)) {
+    throw Exception('Nothing saved yet. Tap sync on your profile to load your data.');
   }
 
   try {
@@ -687,27 +687,27 @@ final attendanceProvider = FutureProvider<List<dynamic>>((ref) async {
   // 1. Direct memory cache
   final mem = StorageService.getMemoryCache('attendance', username: user, semesterId: semId) ??
       StorageService.getMemoryCache('attendance', username: user);
-  if (mem is List && mem.isNotEmpty) {
+  if (mem is List) {
     return List<dynamic>.from(mem);
   }
 
   // 2. Direct disk cache
   final disk = await StorageService.getCache('attendance', username: user, semesterId: semId) ??
       await StorageService.getCache('attendance', username: user);
-  if (disk is List && disk.isNotEmpty) {
+  if (disk is List) {
     return List<dynamic>.from(disk);
   }
 
   // 3. Fallback to all_data cache
   final allData = await StorageService.getCache('all_data', username: user, semesterId: semId) ??
       await StorageService.getCache('all_data', username: user);
-  if (allData is Map && allData['attendance'] is List && (allData['attendance'] as List).isNotEmpty) {
+  if (allData is Map && allData['attendance'] is List) {
     final list = List<dynamic>.from(allData['attendance']);
     await StorageService.setCache('attendance', list, username: user, semesterId: semId);
     return list;
   }
 
-  if (!auth.isAuthenticated || auth.username == null || auth.password == null) {
+  if (!auth.isAuthenticated || auth.username == null || auth.password == null || !apiService.canFetchQuietly(auth.username!)) {
     return [];
   }
 
@@ -762,7 +762,7 @@ final timetableProvider = FutureProvider<Map<String, dynamic>>((ref) async {
     return map;
   }
 
-  if (!auth.isAuthenticated || auth.username == null || auth.password == null) {
+  if (!auth.isAuthenticated || auth.username == null || auth.password == null || !apiService.canFetchQuietly(auth.username!)) {
     return {};
   }
 
@@ -799,13 +799,13 @@ final marksProvider = FutureProvider<List<dynamic>>((ref) async {
 
   final mem = StorageService.getMemoryCache('marks', username: user, semesterId: semId) ??
       StorageService.getMemoryCache('marks', username: user);
-  if (mem is List && mem.isNotEmpty) {
+  if (mem is List) {
     return List<dynamic>.from(mem);
   }
 
   final disk = await StorageService.getCache('marks', username: user, semesterId: semId) ??
       await StorageService.getCache('marks', username: user);
-  if (disk is List && disk.isNotEmpty) {
+  if (disk is List) {
     return List<dynamic>.from(disk);
   }
 
@@ -813,18 +813,18 @@ final marksProvider = FutureProvider<List<dynamic>>((ref) async {
       await StorageService.getCache('all_data', username: user);
   if (allData is Map && allData['marks'] != null) {
     final rawMarks = allData['marks'];
-    if (rawMarks is List && rawMarks.isNotEmpty) {
+    if (rawMarks is List) {
       final list = List<dynamic>.from(rawMarks);
       await StorageService.setCache('marks', list, username: user, semesterId: semId);
       return list;
-    } else if (rawMarks is Map && rawMarks['marks'] is List && (rawMarks['marks'] as List).isNotEmpty) {
+    } else if (rawMarks is Map && rawMarks['marks'] is List) {
       final list = List<dynamic>.from(rawMarks['marks']);
       await StorageService.setCache('marks', list, username: user, semesterId: semId);
       return list;
     }
   }
 
-  if (!auth.isAuthenticated || auth.username == null || auth.password == null) {
+  if (!auth.isAuthenticated || auth.username == null || auth.password == null || !apiService.canFetchQuietly(auth.username!)) {
     return [];
   }
 
@@ -888,7 +888,7 @@ final profileProvider = FutureProvider<Map<String, dynamic>>((ref) async {
     return map;
   }
 
-  if (!auth.isAuthenticated || auth.username == null || auth.password == null) {
+  if (!auth.isAuthenticated || auth.username == null || auth.password == null || !apiService.canFetchQuietly(auth.username!)) {
     return {};
   }
 
@@ -948,7 +948,7 @@ final gradesProvider = FutureProvider<Map<String, dynamic>>((ref) async {
     return map;
   }
 
-  if (!auth.isAuthenticated || auth.username == null || auth.password == null) {
+  if (!auth.isAuthenticated || auth.username == null || auth.password == null || !apiService.canFetchQuietly(auth.username!)) {
     return {};
   }
 
@@ -983,25 +983,25 @@ final examScheduleProvider = FutureProvider<List<dynamic>>((ref) async {
 
   final mem = StorageService.getMemoryCache('exam_schedule', username: user, semesterId: semId) ??
       StorageService.getMemoryCache('exam_schedule', username: user);
-  if (mem is List && mem.isNotEmpty) {
+  if (mem is List) {
     return List<dynamic>.from(mem);
   }
 
   final disk = await StorageService.getCache('exam_schedule', username: user, semesterId: semId) ??
       await StorageService.getCache('exam_schedule', username: user);
-  if (disk is List && disk.isNotEmpty) {
+  if (disk is List) {
     return List<dynamic>.from(disk);
   }
 
   final allData = await StorageService.getCache('all_data', username: user, semesterId: semId) ??
       await StorageService.getCache('all_data', username: user);
-  if (allData is Map && allData['exam_schedule'] is List && (allData['exam_schedule'] as List).isNotEmpty) {
+  if (allData is Map && allData['exam_schedule'] is List) {
     final list = List<dynamic>.from(allData['exam_schedule']);
     await StorageService.setCache('exam_schedule', list, username: user, semesterId: semId);
     return list;
   }
 
-  if (!auth.isAuthenticated || auth.username == null || auth.password == null) {
+  if (!auth.isAuthenticated || auth.username == null || auth.password == null || !apiService.canFetchQuietly(auth.username!)) {
     return [];
   }
 
@@ -1151,11 +1151,11 @@ Future<List<dynamic>> getAttendanceDetail({
   final cacheKey = 'att_detail_${courseId}_$courseType';
   if (!forceRefresh) {
     final mem = StorageService.getMemoryCache(cacheKey);
-    if (mem is List && mem.isNotEmpty) {
+    if (mem is List) {
       return List<dynamic>.from(mem);
     }
     final disk = await StorageService.getCache(cacheKey);
-    if (disk is List && disk.isNotEmpty) {
+    if (disk is List) {
       return List<dynamic>.from(disk);
     }
   }

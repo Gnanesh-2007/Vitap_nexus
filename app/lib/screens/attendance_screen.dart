@@ -613,6 +613,32 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
     );
   }
 
+  /// A flat bar with a tick at the 75% line.
+  Widget _attendanceBar(double value, Color tone, bool counted) {
+    return SizedBox(
+      height: 8,
+      child: LayoutBuilder(
+        builder: (context, box) => Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Container(decoration: BoxDecoration(color: _line, borderRadius: BorderRadius.circular(4))),
+            if (counted)
+              Container(
+                width: box.maxWidth * value,
+                decoration: BoxDecoration(color: tone, borderRadius: BorderRadius.circular(4)),
+              ),
+            Positioned(
+              left: box.maxWidth * (_targetThreshold / 100) - 1,
+              top: -3,
+              bottom: -3,
+              child: Container(width: 2, color: _muted.withValues(alpha: 0.7)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildCourseCard(Map<String, dynamic> course) {
     final courseName = (course['course_name'] ?? course['course_title'] ?? 'Course').toString();
     final courseCode = (course['course_code'] ?? '').toString();
@@ -644,77 +670,69 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: _line),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: 66,
-                  height: 66,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: (percentage / 100).clamp(0, 1)),
-                    duration: const Duration(milliseconds: 900),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, v, _) => Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        SizedBox.expand(
-                          child: CircularProgressIndicator(
-                            value: v,
-                            strokeWidth: 7,
-                            strokeCap: StrokeCap.round,
-                            backgroundColor: tone.withValues(alpha: 0.16),
-                            valueColor: AlwaysStoppedAnimation(tone),
-                          ),
-                        ),
-                        Text(counted ? '${percentage.round()}' : '–',
-                            style: GoogleFonts.bricolageGrotesque(fontSize: 20, fontWeight: FontWeight.w800, color: counted ? _ink : _muted)),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(courseName,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.bricolageGrotesque(fontSize: 16.5, fontWeight: FontWeight.w800, color: _ink, height: 1.12, letterSpacing: -0.2)),
-                      const SizedBox(height: 3),
-                      Text(
-                        [courseCode, if (slot.isNotEmpty) slot, '$attended/$total'].join('  ·  '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.dmSans(fontSize: 12, color: _muted, fontWeight: FontWeight.w600),
-                      ),
-                      if (faculty.isNotEmpty)
-                        Text(faculty, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 11.5, color: _muted)),
-                      const SizedBox(height: 8),
-                      Row(
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(color: tone.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
-                            child: Text(verdict, style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w800, color: tone)),
+                          Text(courseName,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.bricolageGrotesque(fontSize: 16.5, fontWeight: FontWeight.w800, color: _ink, height: 1.12, letterSpacing: -0.2)),
+                          const SizedBox(height: 3),
+                          Text(
+                            [courseCode, if (slot.isNotEmpty) slot].join('  ·  '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.dmSans(fontSize: 12, color: _muted, fontWeight: FontWeight.w600),
                           ),
-                          const Spacer(),
-                          GestureDetector(
-                            onTap: () => _showAttendanceDetailModal(context, course, initialTabIndex: 1),
-                            child: Row(
-                              children: [
-                                Icon(Icons.calendar_month_rounded, size: 15, color: _inkSoft),
-                                const SizedBox(width: 4),
-                                Text('Days', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700, color: _inkSoft)),
-                              ],
-                            ),
-                          ),
+                          if (faculty.isNotEmpty)
+                            Text(faculty, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 11.5, color: _muted)),
                         ],
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 12),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(counted ? '${percentage.round()}%' : '–',
+                            style: GoogleFonts.bricolageGrotesque(fontSize: 28, fontWeight: FontWeight.w800, height: 1, color: counted ? tone : _muted)),
+                        const SizedBox(height: 2),
+                        Text('$attended of $total', style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w600, color: _muted)),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                _attendanceBar((percentage / 100).clamp(0.0, 1.0), tone, counted),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(color: tone.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)),
+                      child: Text(verdict, style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w800, color: tone)),
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: () => _showAttendanceDetailModal(context, course, initialTabIndex: 1),
+                      child: Row(
+                        children: [
+                          Icon(Icons.calendar_month_rounded, size: 15, color: _inkSoft),
+                          const SizedBox(width: 4),
+                          Text('Days', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700, color: _inkSoft)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ],
-            ),
+            )
           ),
         ),
       ),
