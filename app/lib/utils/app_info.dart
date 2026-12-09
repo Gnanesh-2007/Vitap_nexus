@@ -5,7 +5,7 @@ class AppInfo {
   AppInfo._();
 
   /// Keep in step with `version:` in pubspec.yaml (a test checks it).
-  static const version = '1.2.1';
+  static const version = '1.2.2';
 
   static const repository = 'https://github.com/Gnanesh-2007/Vitap_nexus';
   static const releases = '$repository/releases/latest';
@@ -14,6 +14,27 @@ class AppInfo {
   static const engine = 'https://github.com/Udhay-Adithya/vitap_student_app';
 
   static const changes = [
+    (
+      version: "1.2.2",
+      groups: [
+        (title: "Fixed", lines: [
+          "A VTOP code arriving every time you opened the app",
+          "Subjects with no marks or exams being fetched again on every open",
+        ]),
+        (title: "New look", lines: [
+          "Faculty: filter by school, A to Z headings, department on every card",
+          "Mentor: one card with Call, Email and Copy number",
+          "Assignments: soonest deadline first, with a next-due line",
+          "Exams: a big countdown to the next exam with venue, room and seat",
+          "Attendance: bigger percentages and a 75% marker on every bar",
+          "Courses and Payments match the rest of the app; Payments shows what is still to pay",
+          "Pages slide in instead of fading",
+        ]),
+        (title: "Removed", lines: [
+          "Rolling numbers and the mark predictor on the Marks screen",
+        ]),
+      ],
+    ),
     (
       version: "1.2.1",
       groups: [
