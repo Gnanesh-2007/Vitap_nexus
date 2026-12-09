@@ -1,3 +1,4 @@
+import '../widgets/poster_card.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -415,20 +416,10 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
     final displayTitle = isSelected
         ? _formatCourseDisplayTitle(_selectedCourse!)
         : 'Choose a course';
-    final hsl = HSLColor.fromColor(_navy);
-    final top = hsl.withLightness(hsl.lightness.clamp(0.0, 0.42)).withSaturation(hsl.saturation.clamp(0.5, 1.0)).toColor();
-    final bottom = Color.lerp(top, const Color(0xFF16102E), 0.7)!;
-
-    return GestureDetector(
+    return PosterCard(
       onTap: () => _openCoursePickerBottomSheet(courses),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(30),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [top, bottom]),
-          boxShadow: [BoxShadow(color: top.withValues(alpha: 0.3), blurRadius: 22, offset: const Offset(0, 10))],
-        ),
-        child: Row(
+      padding: const EdgeInsets.fromLTRB(20, 18, 16, 18),
+      child: Row(
           children: [
             Expanded(
               child: Column(
@@ -457,7 +448,6 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 

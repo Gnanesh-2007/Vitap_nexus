@@ -40,8 +40,12 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
       child: widget.child,
       builder: (_, child) {
         final left = 1 - _t.value;
-        return Opacity(
-          opacity: (_t.value * 3).clamp(0.0, 1.0),
+        // not yet its turn: keep its place, draw nothing
+        return Visibility(
+          visible: _t.value > 0,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
           child: Transform(
             alignment: Alignment.topCenter,
             transform: Matrix4.identity()

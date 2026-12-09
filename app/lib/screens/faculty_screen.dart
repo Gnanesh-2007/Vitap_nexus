@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../utils/faculty.dart';
 import '../widgets/nexus_app_bar.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,6 +19,7 @@ class FacultyScreen extends ConsumerStatefulWidget {
 
 class _FacultyScreenState extends ConsumerState<FacultyScreen> {
   final TextEditingController _searchController = TextEditingController();
+  String? _school;
 
   bool _isLoading = false;
   List<dynamic> _allFaculties = [];
@@ -250,9 +252,7 @@ class _FacultyScreenState extends ConsumerState<FacultyScreen> {
             .toString()
             .toLowerCase();
         final desig = (fac['designation'] ?? '').toString().toLowerCase();
-        final school = (fac['school'] ?? fac['department'] ?? '')
-            .toString()
-            .toLowerCase();
+        final school = '${schoolOf(fac)} ${schoolShort(schoolOf(fac))}'.toLowerCase();
         final empId = (fac['emp_id'] ?? '').toString().toLowerCase();
         final cabin = (fac['cabin'] ?? fac['cabin_number'] ?? '')
             .toString()
@@ -340,6 +340,8 @@ class _FacultyScreenState extends ConsumerState<FacultyScreen> {
               ),
             ),
 
+            _schoolChips(palette),
+
             // Faculty list
             Expanded(
               child: RefreshIndicator(
@@ -350,6 +352,85 @@ class _FacultyScreenState extends ConsumerState<FacultyScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// One chip per school, biggest first.
+  Widget _schoolChips(AppPalette palette) {
+    final counts = <String, int>{};
+    for (final f in _allFaculties.whereType<Map>()) {
+      final school = schoolOf(f);
+      if (school.isNotEmpty) counts[school] = (counts[school] ?? 0) + 1;
+    }
+    if (counts.length < 2) return const SizedBox.shrink();
+    final schools = counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    return SizedBox(
+      height: 46,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        children: [
+          for (final school in [null, ...schools])
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                showCheckmark: false,
+                label: Text(school == null ? 'All ${_allFaculties.length}' : '${schoolShort(school)} ${counts[school]}'),
+                selected: _school == school,
+                onSelected: (_) => setState(() => _school = school),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _facultyCard(AppPalette palette, Map<String, dynamic> fac) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final name = (fac['name'] ?? fac['faculty_name'] ?? 'Unknown Faculty').toString().trim();
+    final designation = (fac['designation'] ?? '').toString().trim();
+    final school = schoolOf(fac);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+      child: Material(
+        color: palette.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: palette.line)),
+        child: InkWell(
+          onTap: () => _showFacultyDetailsSheet(fac),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.bricolageGrotesque(color: palette.ink, fontSize: 16.5, fontWeight: FontWeight.w800, height: 1.15)),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.north_east_rounded, size: 18, color: palette.inkMuted),
+              ]),
+              if (designation.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(designation, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(color: palette.inkMuted, fontSize: 12.5, fontWeight: FontWeight.w600)),
+              ],
+              if (school.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Row(children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: accent.withValues(alpha: palette.isDark ? 0.22 : 0.14), borderRadius: BorderRadius.circular(6)),
+                    child: Text(schoolShort(school), style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.6, color: accent)),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(school, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 11.5, color: palette.inkMuted))),
+                ]),
+              ],
+            ]),
+          ),
         ),
       ),
     );
@@ -410,122 +491,41 @@ class _FacultyScreenState extends ConsumerState<FacultyScreen> {
       );
     }
 
-    final avatarAccents = [
-      palette.blue,
-      palette.green,
-      palette.orange,
-      palette.navy,
+    final shown = [
+      for (final f in _filteredFaculties.whereType<Map>())
+        if (_school == null || schoolOf(f) == _school) Map<String, dynamic>.from(f),
     ];
+    // a letter heading before the first name that starts with it
+    final rows = <Object>[];
+    String? letter;
+    for (final f in shown..sort((x, y) => _bare(x).compareTo(_bare(y)))) {
+      final next = facultyLetter((f['name'] ?? f['faculty_name'] ?? '').toString());
+      if (next != letter) rows.add(letter = next);
+      rows.add(f);
+    }
 
     return ListView.builder(
-      physics: const AlwaysScrollableScrollPhysics(
-        parent: BouncingScrollPhysics(),
-      ),
-      padding: const EdgeInsets.only(bottom: 24),
-      itemCount: _filteredFaculties.length,
-      itemBuilder: (context, index) {
-        final raw = _filteredFaculties[index];
-        if (raw is! Map) return const SizedBox.shrink();
-        final fac = Map<String, dynamic>.from(raw);
-
-        final name = (fac['name'] ?? fac['faculty_name'] ?? 'Unknown Faculty')
-            .toString()
-            .trim();
-        final designation = (fac['designation'] ?? '').toString().trim();
-        final school = (fac['school'] ?? fac['department'] ?? '')
-            .toString()
-            .trim();
-
-        final initial = name.isNotEmpty ? name[0].toUpperCase() : 'F';
-        final accent = avatarAccents[index % avatarAccents.length];
-
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: Material(
-            color: palette.surface,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(26),
-              side: BorderSide(color: palette.line),
-            ),
-            child: InkWell(
-          onTap: () => _showFacultyDetailsSheet(fac),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: palette.isDark ? 0.22 : 0.14),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    initial,
-                    style: GoogleFonts.bricolageGrotesque(
-                      color: accent,
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.bricolageGrotesque(
-                          color: palette.ink,
-                          fontSize: 17,
-                          letterSpacing: -0.2,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      if (designation.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          designation,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.dmSans(
-                            color: palette.inkSoft,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                      if (school.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          school,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.dmSans(
-                            color: palette.inkMuted,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+      padding: const EdgeInsets.only(bottom: 40),
+      itemCount: rows.length,
+      itemBuilder: (context, i) {
+        final row = rows[i];
+        if (row is String) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(24, 10, 20, 8),
+            child: Text(row, style: GoogleFonts.bricolageGrotesque(fontSize: 24, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
+          );
+        }
+        return _facultyCard(palette, row as Map<String, dynamic>);
       },
     );
   }
+
+  /// The name without "Dr." or "Prof", for ordering.
+  String _bare(Map f) => (f['name'] ?? f['faculty_name'] ?? '')
+      .toString()
+      .toLowerCase()
+      .replaceFirst(RegExp(r'^\s*(dr|prof|mr|mrs|ms)\b\.?\s*'), '');
 }
 
 class _FacultyDetailsSheet extends ConsumerStatefulWidget {
@@ -668,6 +668,7 @@ class _FacultyDetailsSheetState extends ConsumerState<_FacultyDetailsSheet> {
       'Department',
     ]);
     final school = _pickField([
+      'school_or_centre',
       'school',
       'School / Centre Name',
       'School',

@@ -1,3 +1,4 @@
+import '../widgets/poster_card.dart';
 import 'package:flutter/material.dart';
 import '../widgets/nexus_segmented.dart';
 import '../widgets/nexus_app_bar.dart';
@@ -191,6 +192,32 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen>
     );
   }
 
+  /// What is owed in total, on the poster card.
+  Widget _dueSummary(List<dynamic> payments) {
+    var total = 0.0;
+    var counted = 0;
+    for (final p in payments) {
+      final n = double.tryParse(((p['amount'] ?? '') as Object).toString().replaceAll(RegExp(r'[^0-9.]'), ''));
+      if (n != null) {
+        total += n;
+        counted++;
+      }
+    }
+    final amount = counted == 0 ? '${payments.length}' : '₹${total.round().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d\d)+\d)'), (m) => '${m[1]},')}';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: PosterCard(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('STILL TO PAY', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: Colors.white70)),
+          const SizedBox(height: 4),
+          Text(amount, style: GoogleFonts.bricolageGrotesque(fontSize: 44, fontWeight: FontWeight.w800, color: Colors.white, height: 1.05, letterSpacing: -1)),
+          Text('${payments.length} ${payments.length == 1 ? 'payment' : 'payments'} waiting', style: GoogleFonts.dmSans(fontSize: 12.5, color: Colors.white70)),
+        ]),
+      ),
+    );
+  }
+
   Widget _buildPendingTab() {
     return RefreshIndicator(
       onRefresh: () async {
@@ -292,8 +319,10 @@ class _PaymentsScreenState extends ConsumerState<PaymentsScreen>
           return ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
-            itemCount: payments.length,
-            itemBuilder: (context, index) {
+            itemCount: payments.length + 1,
+            itemBuilder: (context, row) {
+              if (row == 0) return _dueSummary(payments);
+              final index = row - 1;
               final p = payments[index];
               final feeDesc = (p['fee_description'] ?? p['fee_desc'] ?? 'Fee Description').toString();
               final dueDate = (p['due_date'] ?? 'Immediate').toString();

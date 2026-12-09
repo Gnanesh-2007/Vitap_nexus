@@ -147,6 +147,9 @@ Future<String> _performSemesterResolution(AuthState auth) async {
 // 1. DASHBOARD VIEWMODEL (all_data)
 // ============================================================================
 
+/// Opening the app never starts a sync by itself. Data refreshes when the student asks
+/// (You → Sync everything, or a screen's own refresh); the one exception is the very first
+/// time, when nothing is saved yet.
 class DashboardNotifier extends StateNotifier<VtopDataState<Map<String, dynamic>>> {
   final Ref _ref;
   int _currentEpoch = 0;
@@ -268,8 +271,6 @@ class DashboardNotifier extends StateNotifier<VtopDataState<Map<String, dynamic>
       );
       if (forceSync) {
         unawaited(syncAll(isUserInitiated: true));
-      } else if (isStale) {
-        unawaited(syncAll(isUserInitiated: false));
       }
       return;
     }
@@ -289,8 +290,6 @@ class DashboardNotifier extends StateNotifier<VtopDataState<Map<String, dynamic>
       );
       if (forceSync) {
         unawaited(syncAll(isUserInitiated: true));
-      } else if (isStale) {
-        unawaited(syncAll(isUserInitiated: false));
       }
     } else {
       // No cached data on device: initial network sync
@@ -333,9 +332,6 @@ class DashboardNotifier extends StateNotifier<VtopDataState<Map<String, dynamic>
         isSyncing: false,
         lastSynced: memTs,
       );
-      if (isStale) {
-        unawaited(syncAll(isUserInitiated: false));
-      }
       return;
     }
 
@@ -352,9 +348,6 @@ class DashboardNotifier extends StateNotifier<VtopDataState<Map<String, dynamic>
         lastSynced: diskTs,
       );
       debugPrint('DashboardViewModel: Loaded from disk cache for $currentUser');
-      if (isStale) {
-        unawaited(syncAll(isUserInitiated: false));
-      }
       return;
     }
 

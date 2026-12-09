@@ -321,10 +321,7 @@ class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin 
   Widget build(BuildContext context) => AnimatedBuilder(
         animation: _a,
         child: widget.child,
-        builder: (_, child) => Opacity(
-          opacity: (0.35 + 0.65 * _a.value).clamp(0.0, 1.0),
-          child: FractionalTranslation(translation: Offset(0.14 * _side * (1 - _a.value), 0), child: child),
-        ),
+        builder: (_, child) => FractionalTranslation(translation: Offset(0.3 * _side * (1 - _a.value), 0), child: child),
       );
 }
 

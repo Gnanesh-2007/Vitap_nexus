@@ -1,3 +1,4 @@
+import '../widgets/motion/page_push.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -7,23 +8,8 @@ class NexusPageTransitions extends PageTransitionsBuilder {
   const NexusPageTransitions();
 
   @override
-  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
-    final enter = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-    final under = CurvedAnimation(parent: secondaryAnimation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0, end: 1).animate(enter),
-      child: SlideTransition(
-        position: Tween<Offset>(begin: const Offset(0, 0.035), end: Offset.zero).animate(enter),
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.985, end: 1).animate(enter),
-          child: FadeTransition(
-            opacity: Tween<double>(begin: 1, end: 0.55).animate(under),
-            child: ScaleTransition(scale: Tween<double>(begin: 1, end: 0.97).animate(under), child: child),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation, Widget child) =>
+      PagePush(animation: animation, secondaryAnimation: secondaryAnimation, child: child);
 }
 
 /// All 7 Material 3 dynamic seed themes matching the reference app:

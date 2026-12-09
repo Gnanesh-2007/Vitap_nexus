@@ -24,6 +24,7 @@ class AppInfo {
         (title: "Also", lines: [
           "Try the app with sample data from the sign-in screen",
           "Fewer permissions",
+          "Opening the app no longer syncs by itself; you choose when",
         ]),
       ],
     ),

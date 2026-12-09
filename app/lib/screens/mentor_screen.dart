@@ -1,3 +1,4 @@
+import '../widgets/poster_card.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../widgets/nexus_app_bar.dart';
@@ -284,10 +285,8 @@ class _MentorScreenState extends ConsumerState<MentorScreen> {
         imageProvider = MemoryImage(base64Decode(cleanBase64));
       } catch (_) {}
     }
-    final hsl = HSLColor.fromColor(_navy);
-    final top = hsl.withLightness(hsl.lightness.clamp(0.0, 0.42)).withSaturation(hsl.saturation.clamp(0.5, 1.0)).toColor();
-    final bottom = Color.lerp(top, const Color(0xFF16102E), 0.72)!;
     final hasPhone = phone.isNotEmpty && phone != 'Not Available';
+    const bottom = Color(0xFF0B0B10);
 
     Widget pill(IconData icon, String label, VoidCallback onTap, {required bool solid}) => Expanded(
           child: GestureDetector(
@@ -295,29 +294,22 @@ class _MentorScreenState extends ConsumerState<MentorScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(vertical: 13),
               decoration: BoxDecoration(
-                color: solid ? Colors.white : Colors.white.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(22),
+                color: solid ? Colors.white : Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(icon, size: 18, color: solid ? bottom : Colors.white),
-                  const SizedBox(width: 8),
-                  Text(label,
-                      style: GoogleFonts.bricolageGrotesque(fontSize: 14.5, fontWeight: FontWeight.w800, color: solid ? bottom : Colors.white)),
+                  const SizedBox(width: 7),
+                  Text(label, style: GoogleFonts.bricolageGrotesque(fontSize: 14, fontWeight: FontWeight.w800, color: solid ? bottom : Colors.white)),
                 ],
               ),
             ),
           ),
         );
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(34),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [top, bottom]),
-        boxShadow: [BoxShadow(color: top.withValues(alpha: 0.32), blurRadius: 24, offset: const Offset(0, 12))],
-      ),
+    return PosterCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -375,10 +367,15 @@ class _MentorScreenState extends ConsumerState<MentorScreen> {
           const SizedBox(height: 18),
           Row(
             children: [
-              pill(Icons.email_rounded, 'Email', () => _launchEmail(email), solid: true),
+              if (hasPhone) pill(Icons.call_rounded, 'Call', () => _launchCall(phone), solid: true),
+              if (hasPhone) const SizedBox(width: 8),
+              pill(Icons.email_rounded, 'Email', () => _launchEmail(email), solid: !hasPhone),
               if (hasPhone) ...[
-                const SizedBox(width: 10),
-                pill(Icons.call_rounded, 'Call', () => _launchCall(phone), solid: false),
+                const SizedBox(width: 8),
+                pill(Icons.copy_rounded, 'Copy', () {
+                  Clipboard.setData(ClipboardData(text: phone));
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Number copied')));
+                }, solid: false),
               ],
             ],
           ),

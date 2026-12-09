@@ -94,6 +94,7 @@ class FaqPage extends StatelessWidget {
     ]),
     (topic: "Data and syncing", items: [
       ("How do I know the data is live?", "You → Sync everything shows when it last synced. A line saying VTOP is unreachable means you are seeing the saved copy."),
+      ("Does it sync when I open the app?", "No. It shows what was saved and only contacts VTOP when you ask: You → Sync everything, or the refresh button on a screen. The very first time, when nothing is saved yet, it loads once."),
       ("Does it sync while the app is closed?", "No. It syncs while the app is open."),
       ("Why is something blank or old?", "The app reads VTOP's pages. When VTOP is down you see the saved copy, and when VTOP changes a page the app needs an update."),
       ("It says VTOP closed the connection", "That is VTOP dropping the request. Try again, or switch between Wi-Fi and mobile data."),

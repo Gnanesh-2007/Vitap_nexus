@@ -1,3 +1,4 @@
+import '../widgets/poster_card.dart';
 import '../utils/otp_code.dart';
 import 'dart:io';
 
@@ -503,12 +504,44 @@ class _AssignmentsScreenState extends ConsumerState<AssignmentsScreen> {
   // 1. STATS HERO BANNER
   // ==========================================================================
 
+  /// "Next due: Assignment 2 · Maths · in 2 days", or null when nothing is waiting.
+  String? _nextDeadline() {
+    DateTime? bestDate;
+    String? best;
+    for (final c in _cachedAssignments ?? const <dynamic>[]) {
+      final classId = c['class_id']?.toString() ?? '';
+      final list = _courseAssignmentsCache[classId] ?? (c['details'] as List<dynamic>? ?? []);
+      for (final a in list) {
+        if (_isSubmitted(a['submission_status']?.toString() ?? '')) continue;
+        final due = _parseDueDate(a['due_date']?.toString() ?? '');
+        if (due == null || (bestDate != null && !due.isBefore(bestDate))) continue;
+        final left = due.difference(DateTime.now());
+        final when = left.isNegative ? 'overdue' : left.inDays == 0 ? 'today' : left.inDays == 1 ? 'tomorrow' : 'in ${left.inDays} days';
+        bestDate = due;
+        best = 'Next due: ${(a['title'] ?? a['assignment_title'] ?? 'Assignment').toString().trim()} · ${(c['course_code'] ?? '').toString()} · $when';
+      }
+    }
+    return best;
+  }
+
+  /// Not yet submitted first, then the soonest deadline.
+  List<dynamic> _byDeadline(List<dynamic> list) {
+    final sorted = List<dynamic>.from(list);
+    sorted.sort((x, y) {
+      final xDone = _isSubmitted(x['submission_status']?.toString() ?? '');
+      final yDone = _isSubmitted(y['submission_status']?.toString() ?? '');
+      if (xDone != yDone) return xDone ? 1 : -1;
+      final dx = _parseDueDate(x['due_date']?.toString() ?? '');
+      final dy = _parseDueDate(y['due_date']?.toString() ?? '');
+      if (dx == null || dy == null) return dx == null ? (dy == null ? 0 : 1) : -1;
+      return dx.compareTo(dy);
+    });
+    return sorted;
+  }
+
   Widget _buildStatsHeroBanner(int total, int submitted, int pending, AppPalette palette) {
     final double progress = total > 0 ? (submitted / total).clamp(0.0, 1.0) : 0.0;
-    final hsl = HSLColor.fromColor(palette.blue);
-    final top = hsl.withLightness(hsl.lightness.clamp(0.0, 0.42)).withSaturation(hsl.saturation.clamp(0.5, 1.0)).toColor();
-    final bottom = Color.lerp(top, const Color(0xFF16102E), 0.72)!;
-
+    final nextDue = _nextDeadline();
     Widget stat(String value, String label) => Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -524,13 +557,8 @@ class _AssignmentsScreenState extends ConsumerState<AssignmentsScreen> {
           ),
         );
 
-    return Container(
+    return PosterCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [top, bottom]),
-        boxShadow: [BoxShadow(color: top.withValues(alpha: 0.3), blurRadius: 22, offset: const Offset(0, 10))],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -575,6 +603,20 @@ class _AssignmentsScreenState extends ConsumerState<AssignmentsScreen> {
               ),
             ],
           ),
+          if (nextDue != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+              child: Row(children: [
+                const Icon(Icons.alarm_rounded, size: 18, color: Colors.white),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(nextDue, maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white)),
+                ),
+              ]),
+            ),
+          ],
           const SizedBox(height: 14),
           Row(
             children: [
@@ -840,7 +882,7 @@ class _AssignmentsScreenState extends ConsumerState<AssignmentsScreen> {
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
-                  children: assignments.map<Widget>((a) {
+                  children: _byDeadline(assignments).map<Widget>((a) {
                     return _buildAssignmentItemCard(course, a, palette);
                   }).toList(),
                 ),

@@ -1,3 +1,5 @@
+import '../utils/exam_next.dart';
+import '../widgets/poster_card.dart';
 import '../widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import '../widgets/nexus_segmented.dart';
@@ -298,8 +300,11 @@ class _ExamScheduleScreenState extends ConsumerState<ExamScheduleScreen> {
       ));
     }
 
+    final soonest = nextExam(groups, DateTime.now());
     return Column(
       children: [
+        if (soonest != null)
+          Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 14), child: _nextExamCard(soonest)),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
           child: _buildSegmented(groups, validIndex),
@@ -357,6 +362,43 @@ class _ExamScheduleScreenState extends ConsumerState<ExamScheduleScreen> {
     );
   }
 
+  Widget _nextExamCard(NextExam e) {
+    Widget fact(String label, String value) => value.isEmpty || value == '-'
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(right: 22),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label, style: GoogleFonts.dmSans(fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: Colors.white60)),
+              Text(value, style: GoogleFonts.bricolageGrotesque(fontSize: 20, fontWeight: FontWeight.w800, color: Colors.white, height: 1.15)),
+            ]),
+          );
+    final big = e.days == 0 ? 'Today' : '${e.days}';
+    return PosterCard(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('NEXT EXAM${e.type.isEmpty ? '' : '  ·  ${e.type.toUpperCase()}'}',
+            style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: Colors.white70)),
+        const SizedBox(height: 6),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(big, style: GoogleFonts.bricolageGrotesque(fontSize: e.days == 0 ? 44 : 64, fontWeight: FontWeight.w800, color: Colors.white, height: 0.95, letterSpacing: -2)),
+          if (e.days > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 8, bottom: 8),
+              child: Text(e.days == 1 ? 'DAY TO GO' : 'DAYS TO GO', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Colors.white70)),
+            ),
+        ]),
+        const SizedBox(height: 8),
+        Text(e.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: GoogleFonts.bricolageGrotesque(fontSize: 17, fontWeight: FontWeight.w700, color: Colors.white, height: 1.15)),
+        Text(DateFormat('EEE d MMM').format(e.date) + (e.time.isEmpty ? '' : '  ·  ${e.time}'),
+            style: GoogleFonts.dmSans(fontSize: 12.5, color: Colors.white70)),
+        if (e.venue.isNotEmpty || e.room.isNotEmpty || e.seat.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          Wrap(children: [fact('VENUE', e.venue), fact('ROOM', e.room), fact('SEAT', e.seat)]),
+        ],
+      ]),
+    );
+  }
+
   // ── Structured Exam Card in Campus Editorial Theme ──
   Widget _buildExamCard(Map<String, dynamic> exam, int idx) {
     final courseCode = (exam['course_code'] ?? '').toString().trim();
@@ -387,11 +429,9 @@ class _ExamScheduleScreenState extends ConsumerState<ExamScheduleScreen> {
                 : days == 1
                     ? 'Tomorrow'
                     : 'In $days days';
-    final hsl = HSLColor.fromColor(_palette.navy);
-    final base = hsl.withLightness(hsl.lightness.clamp(0.0, 0.42)).toColor();
     final urgent = !isCompleted && days != null && days <= 2;
-    final c1 = isCompleted ? _soft : (urgent ? const Color(0xFFC06D6F) : base);
-    final c2 = isCompleted ? _soft : (urgent ? const Color(0xFF813756) : Color.lerp(base, const Color(0xFF1A0E3A), 0.6)!);
+    final c1 = isCompleted ? _soft : (urgent ? const Color(0xFF5A2430) : const Color(0xFF1B1D2B));
+    final c2 = c1;
     final onTop = isCompleted ? _muted : Colors.white;
 
     Widget detail(IconData icon, String label, String value) => value.isEmpty || value == '-'
@@ -467,7 +507,7 @@ class _ExamScheduleScreenState extends ConsumerState<ExamScheduleScreen> {
                           decoration: BoxDecoration(color: isCompleted ? _line : Colors.white, borderRadius: BorderRadius.circular(16)),
                           child: Text(countdown,
                               style: GoogleFonts.bricolageGrotesque(
-                                  fontSize: 13.5, fontWeight: FontWeight.w800, color: isCompleted ? _muted : (urgent ? const Color(0xFF964145) : base))),
+                                  fontSize: 13.5, fontWeight: FontWeight.w800, color: isCompleted ? _muted : (urgent ? const Color(0xFF8A2F3C) : const Color(0xFF1B1D2B)))),
                         ),
                       if (sessionTag.isNotEmpty) ...[
                         const SizedBox(height: 8),

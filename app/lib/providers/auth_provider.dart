@@ -70,17 +70,10 @@ class AuthState {
 
 class AuthNotifier extends StateNotifier<AuthState> {
   AuthNotifier() : super(_buildInitialAuthState()) {
+    // Opening the app never signs in to VTOP: that would email a code every time.
+    // The semester list is fetched when the student syncs.
     if (!state.isAuthenticated) {
       checkSavedAuth();
-    } else if (state.availableSemesters.isEmpty &&
-        state.username != null &&
-        state.password != null) {
-      _refreshSemestersInBackground(
-        state.username!,
-        state.password!,
-        state.activeSemesterId,
-        state.activeSemesterName,
-      );
     }
   }
 
@@ -156,10 +149,6 @@ class AuthNotifier extends StateNotifier<AuthState> {
           availableSemesters: savedSemesters,
         );
 
-        // Only fetch semester list on cold boot if no cached semester list exists yet
-        if (savedSemesters.isEmpty) {
-          _refreshSemestersInBackground(username, password, resolvedSemId, resolvedSemName);
-        }
         return;
       }
       state = state.copyWith(isAuthenticated: false, isLoading: false, isCheckingSavedAuth: false);

@@ -2,6 +2,8 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
+import 'motion/page_push.dart';
+
 /// Where the last tapped tile is on screen. The next page opened grows out of it.
 Rect? _origin;
 
@@ -11,7 +13,7 @@ void growFrom(BuildContext tile) {
 }
 
 /// The page starts as the tile and opens out to full screen, and closes back into it.
-/// Without a tile it simply fades in.
+/// Without a tile it slides in.
 Route<T> growRoute<T>(Widget page) {
   final from = _origin;
   _origin = null;
@@ -21,7 +23,7 @@ Route<T> growRoute<T>(Widget page) {
     reverseTransitionDuration: const Duration(milliseconds: 340),
     transitionsBuilder: (context, animation, _, child) {
       final t = CurvedAnimation(parent: animation, curve: Curves.easeInOutCubicEmphasized);
-      if (from == null) return FadeTransition(opacity: t, child: child);
+      if (from == null) return PagePush(animation: animation, secondaryAnimation: const AlwaysStoppedAnimation(0), child: child);
       return AnimatedBuilder(
         animation: t,
         child: child,
@@ -30,7 +32,7 @@ Route<T> growRoute<T>(Widget page) {
           final screen = Offset.zero & MediaQuery.sizeOf(context);
           return ClipRRect(
             clipper: _Window(Rect.lerp(from, screen, t.value)!, lerpDouble(22, 0, t.value)!),
-            child: Opacity(opacity: (t.value * 2.5).clamp(0.0, 1.0), child: child),
+            child: child,
           );
         },
       );
