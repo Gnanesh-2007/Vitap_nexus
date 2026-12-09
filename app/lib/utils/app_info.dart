@@ -5,7 +5,7 @@ class AppInfo {
   AppInfo._();
 
   /// Keep in step with `version:` in pubspec.yaml (a test checks it).
-  static const version = '1.2.0';
+  static const version = '1.2.1';
 
   static const repository = 'https://github.com/Gnanesh-2007/Vitap_nexus';
   static const releases = '$repository/releases/latest';
@@ -14,6 +14,19 @@ class AppInfo {
   static const engine = 'https://github.com/Udhay-Adithya/vitap_student_app';
 
   static const changes = [
+    (
+      version: "1.2.1",
+      groups: [
+        (title: "Widgets", lines: [
+          "A bold new look for all six: dark cards, one strong colour each",
+          "Clearer red, amber and green for attendance",
+        ]),
+        (title: "Also", lines: [
+          "Try the app with sample data from the sign-in screen",
+          "Fewer permissions",
+        ]),
+      ],
+    ),
     (
       version: "1.2.0",
       groups: [

@@ -40,8 +40,8 @@ class NextFrame(
  * a Context, which keeps it renderable in plain JVM tests: artwork comes in
  * through [WidgetArt].
  *
- * Personality rules: each widget has its own bold colour, labels are stickers,
- * and a character reacts to what is happening (in class, free, running late,
+ * Look: near-black cards, one strong colour each, flat block labels, and the user's
+ * own picture (if any) reacts to what is happening (in class, free, running late,
  * exam coming).
  */
 object WidgetRender {
@@ -51,29 +51,35 @@ object WidgetRender {
     private const val W25 = 0x40FFFFFF
     private const val W14 = 0x24FFFFFF
     private const val INK = 0xFF1B1433.toInt()
-    private const val GREEN = 0xFF6BBD89.toInt()
-    private const val AMBER = 0xFFC3AD79.toInt()
-    private const val ROSE = 0xFFD29AA2.toInt()
+    private const val GREEN = 0xFF3FD992.toInt()
+    private const val AMBER = 0xFFFFC04D.toInt()
+    private const val ROSE = 0xFFFF6B7A.toInt()
     private const val MINT = 0xFF81C7BC.toInt()
 
-    private class Palette(val top: Int, val bottom: Int, val glass: Int = 0)
+    /** A near-black card with one strong colour. */
+    private class Palette(val top: Int, val bottom: Int, val accent: Int, val glass: Int = 0)
 
-    /** The user's colour theme (if any) replaces the widget's own palette. */
+    /** The user's colour theme (if any) replaces the widget's own colour. */
     private fun themed(pal: Palette, art: WidgetArt): Palette {
-        val t = art.tint ?: return Palette(pal.top, pal.bottom, art.glass)
+        val t = art.tint ?: return Palette(pal.top, pal.bottom, pal.accent, art.glass)
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(t, hsv)
-        val top = floatArrayOf(hsv[0], (hsv[1] * 0.6f).coerceIn(0.3f, 0.5f), 0.55f)
-        val bottom = floatArrayOf(hsv[0], (hsv[1] * 0.6f).coerceIn(0.3f, 0.5f), 0.18f)
-        return Palette(android.graphics.Color.HSVToColor(top), android.graphics.Color.HSVToColor(bottom), art.glass)
+        val hue = hsv[0]
+        val top = android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.45f, 0.17f))
+        val bottom = android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.35f, 0.07f))
+        val accent = android.graphics.Color.HSVToColor(floatArrayOf(hue, hsv[1].coerceIn(0.55f, 0.75f), 0.95f))
+        return Palette(top, bottom, accent, art.glass)
     }
 
-    private val INDIGO = Palette(0xFF9084C8.toInt(), 0xFF38306C.toInt())
-    private val SUNSET = Palette(0xFFBA9364.toInt(), 0xFFC37993.toInt())
-    private val TEAL = Palette(0xFF306A65.toInt(), 0xFF14232E.toInt())
-    private val SLATE = Palette(0xFF2B3447.toInt(), 0xFF151A25.toInt())
-    private val PLUM = Palette(0xFF52408D.toInt(), 0xFF151227.toInt())
-    private val CRIMSON = Palette(0xFFAC4E57.toInt(), 0xFF220610.toInt())
+    private val INDIGO = Palette(0xFF171B33.toInt(), 0xFF0A0B12.toInt(), 0xFF6C87FF.toInt())
+    private val SUNSET = Palette(0xFF2A1A12.toInt(), 0xFF0F0A08.toInt(), 0xFFFF8A3C.toInt())
+    private val TEAL = Palette(0xFF0F231F.toInt(), 0xFF080E0D.toInt(), 0xFF35C9A0.toInt())
+    private val SLATE = Palette(0xFF171C27.toInt(), 0xFF0A0C11.toInt(), 0xFF5E9BFF.toInt())
+    private val PLUM = Palette(0xFF211833.toInt(), 0xFF0C0912.toInt(), 0xFFA97BFF.toInt())
+    private val CRIMSON = Palette(0xFF2B1217.toInt(), 0xFF100709.toInt(), 0xFFFF5C6C.toInt())
+
+    /** The colour of the card being drawn; its labels use it too. */
+    private var accent = 0xFF6C87FF.toInt()
 
     private val BLACK: Typeface by lazy { Typeface.create("sans-serif-black", Typeface.NORMAL) }
     private val BOLD: Typeface by lazy { Typeface.create("sans-serif", Typeface.BOLD) }
@@ -158,77 +164,64 @@ object WidgetRender {
         return sl.height.toFloat()
     }
 
-    /** The bold coloured card every widget sits on. */
-    private fun card(c: Canvas, w: Float, h: Float, pal: Palette, bubbles: Boolean = true) {
+    /** The card every widget sits on: dark, with thick rings sweeping out of the top corner. */
+    private fun card(c: Canvas, w: Float, h: Float, pal: Palette, rings: Boolean = true) {
+        accent = pal.accent
         val r = min(30f, min(w, h) / 2f)
         val rect = RectF(0f, 0f, w, h)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        // Glass: the colours become translucent (wallpaper shows through), the bottom a bit
-        // more solid so white text stays readable.
+        // Glass: the wallpaper shows through, the bottom stays a bit more solid for reading.
         val g = pal.glass.coerceIn(0, 100) / 100f
-        val topA = if (g == 0f) 255 else (240 - 100 * g).toInt()
-        val botA = if (g == 0f) 255 else (252 - 70 * g).toInt()
-        p.shader = LinearGradient(0f, 0f, w * 0.7f, h, alpha(pal.top, topA), alpha(pal.bottom, botA), Shader.TileMode.CLAMP)
+        val topA = if (g == 0f) 255 else (235 - 110 * g).toInt()
+        val botA = if (g == 0f) 255 else (248 - 80 * g).toInt()
+        p.shader = LinearGradient(0f, 0f, w * 0.5f, h, alpha(pal.top, topA), alpha(pal.bottom, botA), Shader.TileMode.CLAMP)
         c.drawRoundRect(rect, r, r, p)
-        if (g > 0f) {
-            // Glossy sheen across the upper half plus a bright rim, like a glass pane.
-            c.save()
-            c.clipPath(Path().apply { addRoundRect(rect, r, r, Path.Direction.CW) })
-            p.shader = LinearGradient(0f, 0f, 0f, h * 0.62f, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-            val sheen = Path().apply {
-                moveTo(0f, 0f); lineTo(w, 0f); lineTo(w, h * 0.30f)
-                quadTo(w * 0.5f, h * 0.62f, 0f, h * 0.34f); close()
-            }
-            c.drawPath(sheen, p)
-            c.restore()
-            p.shader = null
-            p.style = Paint.Style.STROKE
-            p.strokeWidth = 2.2f
-            p.color = 0x80FFFFFF.toInt()
-            c.drawRoundRect(RectF(1.1f, 1.1f, w - 1.1f, h - 1.1f), r, r, p)
-            p.style = Paint.Style.FILL
-        }
+        p.shader = null
 
-        if (bubbles) {
-        // Soft bubbles, clipped to the card: a little playfulness without gloss.
         c.save()
         c.clipPath(Path().apply { addRoundRect(rect, r, r, Path.Direction.CW) })
-        p.shader = null
-        p.color = 0x1FFFFFFF
-        c.drawCircle(w * 0.96f, -h * 0.14f, h * 0.74f, p)
-        p.color = 0x14FFFFFF
-        c.drawCircle(w * 0.02f, h * 1.06f, h * 0.6f, p)
-        p.color = 0x0EFFFFFF
-        c.drawCircle(w * 0.64f, h * 1.18f, h * 0.4f, p)
-        c.restore()
+        if (rings) {
+            val cx = w * 1.02f
+            val cy = -h * 0.06f
+            val base = min(w, h)
+            p.style = Paint.Style.STROKE
+            for ((radius, width, a) in listOf(
+                Triple(base * 0.34f, base * 0.085f, 0xE6),
+                Triple(base * 0.56f, base * 0.055f, 0x5C),
+                Triple(base * 0.76f, base * 0.030f, 0x2E),
+            )) {
+                p.strokeWidth = width
+                p.color = alpha(pal.accent, a)
+                c.drawCircle(cx, cy, radius, p)
+            }
+            p.style = Paint.Style.FILL
         }
+        // a short bar of the colour on the left edge
+        p.color = pal.accent
+        c.drawRoundRect(RectF(-4f, h * 0.2f, 3.5f, h * 0.8f), 3.5f, 3.5f, p)
+        c.restore()
 
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.4f
-        p.color = 0x40FFFFFF
-        c.drawRoundRect(RectF(0.7f, 0.7f, w - 0.7f, h - 0.7f), r, r, p)
+        p.strokeWidth = 1.2f
+        p.color = if (g > 0f) 0x66FFFFFF else 0x22FFFFFF
+        c.drawRoundRect(RectF(0.6f, 0.6f, w - 0.6f, h - 0.6f), r, r, p)
     }
 
-    /** A little slightly-tilted label, like a sticker on a notebook. Returns its width. */
+    /** A flat block label. The old highlight colours follow the card's own colour. Returns its width. */
     private fun sticker(
         c: Canvas, text: String, x: Float, cy: Float, bg: Int, fg: Int,
-        size: Float = 10f, rot: Float = -2.5f, maxW: Float = 10_000f,
+        size: Float = 10f, rot: Float = 0f, maxW: Float = 10_000f,
     ): Float {
-        val p = tp(size, fg, BLACK, 0.05f)
-        val t = fit(text, p, maxW - 18f)
+        val headline = bg == AMBER || bg == MINT || bg == WHITE
+        val p = tp(size, if (headline) 0xFF0B0B10.toInt() else fg, BLACK, 0.08f)
+        val t = fit(text, p, maxW - 16f)
         val tw = p.measureText(t)
-        val hh = size + 11f
-        val box = RectF(x, cy - hh / 2, x + tw + 18f, cy + hh / 2)
-        c.save()
-        c.rotate(rot, x, cy)
+        val hh = size + 9f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.color = 0x38000000
-        c.drawRoundRect(RectF(box.left, box.top + 1.8f, box.right, box.bottom + 1.8f), hh / 2, hh / 2, paint)
-        paint.color = bg
-        c.drawRoundRect(box, hh / 2, hh / 2, paint)
-        c.drawText(t, x + 9f, cy - (p.ascent() + p.descent()) / 2f, p)
-        c.restore()
-        return tw + 18f
+        paint.color = if (headline) accent else bg
+        c.drawRoundRect(RectF(x, cy - hh / 2, x + tw + 16f, cy + hh / 2), 5f, 5f, paint)
+        c.drawText(t, x + 8f, cy - (p.ascent() + p.descent()) / 2f, p)
+        return tw + 16f
     }
 
     /** Height that keeps [bmp] no wider than [maxW] (the sprinting pose is much wider than the others). */
@@ -457,7 +450,7 @@ object WidgetRender {
     // for a while then still reads correctly.
     fun schedule(snap: Snapshot?, w: Float, h: Float, density: Float, cal: Calendar, art: WidgetArt): Bitmap {
         val (bmp, c) = begin(w, h, density)
-        card(c, w, h, themed(SLATE, art), bubbles = false)
+        card(c, w, h, themed(SLATE, art), rings = false)
         if (snap == null) {
             emptyState(c, w, h, art.bitmap("peace"), "Open the app once and your whole day shows up here.")
             return bmp
@@ -684,7 +677,7 @@ object WidgetRender {
 
     fun attendance(snap: Snapshot?, w: Float, h: Float, density: Float, art: WidgetArt): Bitmap {
         val (bmp, c) = begin(w, h, density)
-        card(c, w, h, themed(TEAL, art))
+        card(c, w, h, themed(TEAL, art), rings = false)
         val courses = snap?.courses.orEmpty()
         if (snap == null || courses.isEmpty()) {
             emptyState(c, w, h, art.bitmap("peace"), "Open the app once to load your attendance.")
@@ -821,7 +814,7 @@ object WidgetRender {
 
     fun skipCheck(snap: Snapshot?, w: Float, h: Float, density: Float, cal: Calendar, art: WidgetArt): Bitmap {
         val (bmp, c) = begin(w, h, density)
-        card(c, w, h, themed(PLUM, art))
+        card(c, w, h, themed(PLUM, art), rings = false)
         if (snap == null) {
             emptyState(c, w, h, art.bitmap("peace"), "Open the app once to see which classes are safe to skip.")
             return bmp

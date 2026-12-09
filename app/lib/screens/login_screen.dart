@@ -134,6 +134,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   /// After a sign-in: the semester picker when there is a choice, otherwise straight in.
+  void _tryDemo() {
+    ref.read(authProvider.notifier).startDemo();
+    _enterApp();
+  }
+
   void _enterApp() {
     final a = ref.read(authProvider);
     Navigator.of(context).pushReplacement(
@@ -841,7 +846,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               .fadeIn(duration: 380.ms, delay: 160.ms)
               .slideY(begin: .04, end: 0, curve: Curves.easeOutCubic),
 
-          const SizedBox(height: 30),
+          const SizedBox(height: 10),
+          Center(
+            child: TextButton(
+              onPressed: authState.isLoading ? null : _tryDemo,
+              child: const Text('No VTOP account? Try with sample data'),
+            ),
+          ),
+          const SizedBox(height: 16),
 
           _buildHowItWorks()
               .animate()

@@ -66,8 +66,11 @@ flutter {
 
 // Message alerts need the Firebase config file (see supabase/PUSH_SETUP.md). Without it the app
 // still builds and runs; alerts just stay unavailable.
-if (file("google-services.json").exists()) {
+val firebaseConfig = file("google-services.json")
+if (firebaseConfig.exists() && firebaseConfig.readText().contains("\"${android.defaultConfig.applicationId}\"")) {
     apply(plugin = "com.google.gms.google-services")
+} else if (firebaseConfig.exists()) {
+    logger.warn("google-services.json has no entry for this app id: message alerts are off in this build.")
 }
 
 dependencies {

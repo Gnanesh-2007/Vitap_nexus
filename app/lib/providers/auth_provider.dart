@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/api_client.dart';
+import '../services/demo_data.dart';
 import '../services/storage_service.dart';
 
 class AuthState {
@@ -509,6 +510,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
       activeSemesterId: targetSemId,
       activeSemesterName: targetSemName,
       errorMessage: null,
+    );
+  }
+
+  /// Opens the app on made-up data. Nothing is saved as a sign-in, so closing the app ends it.
+  void startDemo() {
+    StorageService.setCurrentUser(DemoData.user);
+    state = const AuthState(
+      isAuthenticated: true,
+      username: DemoData.user,
+      password: 'demo',
+      activeSemesterId: DemoData.semesterId,
+      activeSemesterName: DemoData.semesterName,
+      availableSemesters: [
+        {'id': DemoData.semesterId, 'name': DemoData.semesterName}
+      ],
     );
   }
 

@@ -1,3 +1,4 @@
+import 'demo_data.dart';
 import '../utils/timetable_repair.dart';
 import '../widgets/offline_note.dart';
 import 'dart:async';
@@ -221,6 +222,10 @@ class ApiClient {
     required String password,
   }) {
     final cleanUser = username.trim().toUpperCase();
+    // the demo never signs in anywhere
+    if (DemoData.isDemo(cleanUser)) {
+      return Future<VtopClient>.error(Exception('Not available in the demo. Sign in with VTOP to use this.'));
+    }
     if (!_needsNewClient(cleanUser, password)) {
       return Future<VtopClient>.value(_rustClient!);
     }
@@ -384,6 +389,7 @@ class ApiClient {
     int maxRetries = 2,
   }) async {
     final cleanUser = username.trim().toUpperCase();
+    if (DemoData.isDemo(cleanUser)) return DemoData.answer(cachePath) as T;
     final bool cacheable = _isCacheable(cachePath);
     final String cacheKey =
         '$cleanUser|$cachePath|${cacheParams != null ? jsonEncode(cacheParams) : ''}';
@@ -449,6 +455,7 @@ class ApiClient {
 
   /// Single-flight session renewal / establishment shared across providers.
   Future<bool> ensureSession(String username, String password) async {
+    if (DemoData.isDemo(username)) return true;
     try {
       await getOrAuthenticateClient(username: username, password: password);
       return _isRustAuthenticated && _rustClient != null;

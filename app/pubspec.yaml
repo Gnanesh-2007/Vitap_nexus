@@ -2,7 +2,7 @@ name: vitap_nexus_app
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.2.0+3
+version: 1.2.1+4
 
 environment:
   sdk: ^3.12.2
@@ -60,6 +60,5 @@ flutter:
     - assets/images/pfp/
     - assets/images/logo/
     - assets/lottie/
-    - assets/weather_icons/
     - assets/faculty_list.json
     - assets/weights.json
