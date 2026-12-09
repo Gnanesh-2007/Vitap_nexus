@@ -7,13 +7,13 @@ import '../utils/academic_report.dart';
 
 /// One muted colour per grade, used by every chart on the Journey screen.
 Color gradeColor(String grade) => switch (grade) {
-      'S' => const Color(0xFF8B7CF6),
-      'A' => const Color(0xFF34D399),
-      'B' => const Color(0xFF60A5FA),
-      'C' => const Color(0xFFFBBF24),
-      'D' => const Color(0xFFFB923C),
-      'E' => const Color(0xFFF472B6),
-      'F' || 'N' => const Color(0xFFF87171),
+      'S' => const Color(0xFF8E86CB),
+      'A' => const Color(0xFF52B591),
+      'B' => const Color(0xFF86A5CB),
+      'C' => const Color(0xFFBCA363),
+      'D' => const Color(0xFFC39874),
+      'E' => const Color(0xFFCB86AA),
+      'F' || 'N' => const Color(0xFFCB8686),
       _ => const Color(0xFF94A3B8),
     };
 

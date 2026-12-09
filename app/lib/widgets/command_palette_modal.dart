@@ -1,3 +1,4 @@
+import '../screens/credits_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -124,6 +125,14 @@ class _NexusCommandPaletteModalState extends State<NexusCommandPaletteModal> {
       icon: Icons.timeline_rounded,
       builder: () => const JourneyScreen(),
       keywords: ['journey', 'cgpa', 'gpa', 'trend', 'report', 'story', 'grades', 'progress', 'share'],
+    ),
+    _CommandDestination(
+      title: 'Credits Distribution',
+      subtitle: 'Earned and remaining credits, basket by basket',
+      category: 'RECORDS',
+      icon: Icons.donut_large_rounded,
+      builder: () => const CreditsScreen(),
+      keywords: ['credits', 'basket', 'core', 'elective', 'degree'],
     ),
     _CommandDestination(
       title: 'Target CGPA Calculator',

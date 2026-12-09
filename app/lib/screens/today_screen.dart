@@ -1,11 +1,12 @@
+import 'attendance_planner_screen.dart';
+import '../widgets/grow_route.dart';
+import '../widgets/command_palette_modal.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -17,6 +18,8 @@ import '../theme/app_theme.dart';
 import '../utils/today_logic.dart';
 import '../utils/vtop_helpers.dart';
 import '../widgets/character_badge.dart';
+import '../utils/attendance_warnings.dart';
+import '../widgets/motion/reveal.dart';
 import '../widgets/nebula_background.dart';
 import '../widgets/motion/nexus_motion.dart';
 import '../widgets/tilt_card.dart';
@@ -45,7 +48,6 @@ class TodayScreen extends ConsumerStatefulWidget {
 
 class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingObserver {
   final ValueNotifier<DateTime> _now = ValueNotifier(DateTime.now());
-  final ValueNotifier<int> _poof = ValueNotifier(0);
   Timer? _timer;
 
   @override
@@ -70,28 +72,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingOb
     _timer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _now.dispose();
-    _poof.dispose();
     super.dispose();
   }
 
   void _push(Widget screen) {
     HapticFeedback.selectionClick();
-    Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        pageBuilder: (_, a, _) => screen,
-        transitionDuration: const Duration(milliseconds: 380),
-        transitionsBuilder: (_, a, _, child) {
-          final curve = CurvedAnimation(parent: a, curve: Curves.easeOutCubic);
-          return FadeTransition(
-            opacity: curve,
-            child: SlideTransition(
-              position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(curve),
-              child: child,
-            ),
-          );
-        },
-      ),
-    );
+    Navigator.of(context).push(growRoute<void>(screen));
   }
 
   @override
@@ -124,37 +110,19 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingOb
       backgroundColor: p.paper,
       body: SafeArea(
         bottom: false,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: RefreshIndicator(
-          onRefresh: () async {
-            try {
-              await ref.read(dashboardProvider.notifier).syncAll(isUserInitiated: true);
-              ref.invalidate(profileProvider);
-              ref.invalidate(timetableProvider);
-              ref.invalidate(attendanceProvider);
-              ref.invalidate(marksProvider);
-              ref.invalidate(gradesProvider);
-              ref.invalidate(examScheduleProvider);
-            } catch (_) {}
-            HapticFeedback.mediumImpact();
-            _poof.value++; // a shadow clone pops in a puff of smoke
-          },
-          child: ValueListenableBuilder<DateTime>(
+        child: ValueListenableBuilder<DateTime>(
             valueListenable: _now,
             builder: (context, now, _) {
               final classes = timetable.isEmpty ? <ClassOccurrence>[] : VtopHelpers.classesOn(timetable, now);
               final state = TodayState.from(classes, now);
-              final codes = ({...classes.map((c) => c.courseCode), ...attendance.whereType<Map>().map((m) => (m['course_code'] ?? '').toString())}..remove(''))
-                  .toList()
-                ..sort();
-              Color colorOf(String code) => _subjectColors[(codes.indexOf(code).clamp(0, 999)) % _subjectColors.length];
+              final accent = Theme.of(context).colorScheme.primary;
+              Color colorOf(String code) => accent;
 
               final sections = <Widget>[
                 _Header(now: now, name: name, line: dayLine(state, now), pfp: pfp, onAvatar: () => _push(const ProfileScreen())),
                 _Hero(state: state, now: now),
-                if (classes.isNotEmpty) _DayStrip(classes: classes, now: now, colorOf: colorOf),
+                if (attendanceWarnings(attendance).isNotEmpty)
+                  _Warnings(items: attendanceWarnings(attendance), onTap: () => widget.onNavigateTab?.call(1)),
                 if (state.next != null || state.ongoing != null)
                   _SkipCard(
                     cls: state.next ?? state.ongoing!,
@@ -162,24 +130,26 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingOb
                     isNext: state.next != null,
                     onTap: () => widget.onNavigateTab?.call(1),
                   ),
-                if (attendance.isNotEmpty) _Rings(attendance: attendance, onTap: () => widget.onNavigateTab?.call(1)),
+                if (classes.isNotEmpty) _DayStrip(classes: classes, now: now, colorOf: colorOf),
                 _Jump(
                   items: [
-                    _Tile('Exams', Icons.event_note_rounded, const Color(0xFFFF7A59), () => widget.onNavigateTab?.call(4)),
-                    _Tile('Grades', Icons.auto_graph_rounded, const Color(0xFF6C63FF), () => _push(GradesScreen(initialData: data['grade_history'] as Map<String, dynamic>?))),
-                    _Tile('Goals', Icons.flag_rounded, const Color(0xFFF97316), () => _push(GoalScreen(initialData: data['grade_history'] as Map<String, dynamic>?))),
-                    _Tile('Courses', Icons.auto_stories_rounded, const Color(0xFF19B5A5), () => _push(const CoursesScreen())),
-                    _Tile('Assignments', Icons.task_alt_rounded, const Color(0xFFF5A524), () => _push(const AssignmentsScreen())),
-                    _Tile('Calendar', Icons.calendar_month_rounded, const Color(0xFFE0568B), () => _push(const AcademicCalendarScreen())),
-                    _Tile('CGPA lab', Icons.calculate_rounded, const Color(0xFF3B82F6), () => _push(const CgpaCalculatorScreen())),
-                    _Tile('Faculty', Icons.groups_rounded, const Color(0xFF8B5CF6), () => _push(const FacultyScreen())),
-                    _Tile('Mentor', Icons.support_agent_rounded, const Color(0xFF14B8A6), () => _push(const MentorScreen())),
-                    _Tile('Outings', Icons.directions_walk_rounded, const Color(0xFFEF6C4D), () => _push(const OutingsScreen())),
-                    _Tile('Payments', Icons.account_balance_wallet_rounded, const Color(0xFF22A06B), () => _push(const PaymentsScreen())),
+                    _Tile('Exams', Icons.event_note_rounded, const Color(0xFFCB9386), () => widget.onNavigateTab?.call(4)),
+                    _Tile('Leave', Icons.luggage_rounded, const Color(0xFF8A86CB), () => _push(const AttendancePlannerScreen())),
+                    _Tile('Grades', Icons.auto_graph_rounded, const Color(0xFF8A86CB), () => _push(GradesScreen(initialData: data['grade_history'] as Map<String, dynamic>?))),
+                    _Tile('Goals', Icons.flag_rounded, const Color(0xFFB77F58), () => _push(GoalScreen(initialData: data['grade_history'] as Map<String, dynamic>?))),
+                    _Tile('Courses', Icons.auto_stories_rounded, const Color(0xFF3E9088), () => _push(const CoursesScreen())),
+                    _Tile('Assignments', Icons.task_alt_rounded, const Color(0xFFBA975F), () => _push(const AssignmentsScreen())),
+                    _Tile('Calendar', Icons.calendar_month_rounded, const Color(0xFFC37392), () => _push(const AcademicCalendarScreen())),
+                    _Tile('CGPA lab', Icons.calculate_rounded, const Color(0xFF708FC2), () => _push(const CgpaCalculatorScreen())),
+                    _Tile('Faculty', Icons.groups_rounded, const Color(0xFF9B86CB), () => _push(const FacultyScreen())),
+                    _Tile('Mentor', Icons.support_agent_rounded, const Color(0xFF3D8F86), () => _push(const MentorScreen())),
+                    _Tile('Outings', Icons.directions_walk_rounded, const Color(0xFFC58677), () => _push(const OutingsScreen())),
+                    _Tile('Payments', Icons.account_balance_wallet_rounded, const Color(0xFF3A8867), () => _push(const PaymentsScreen())),
                     _Tile('Biometric', Icons.fingerprint_rounded, const Color(0xFF64748B), () => _push(const BiometricScreen())),
-                    _Tile('VTOP', Icons.public_rounded, const Color(0xFF0EA5E9), () => _push(const VtopWebViewScreen())),
+                    _Tile('VTOP', Icons.public_rounded, const Color(0xFF4A8EAD), () => _push(const VtopWebViewScreen())),
                   ],
                 ),
+                if (attendance.isNotEmpty) _Rings(attendance: attendance, onTap: () => widget.onNavigateTab?.call(1)),
               ];
 
               return ListView(
@@ -189,33 +159,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> with WidgetsBindingOb
                   for (var i = 0; i < sections.length; i++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 18),
-                      child: sections[i]
-                          .animate(key: ValueKey('sec$i-${state.mood}'))
-                          .fadeIn(duration: 420.ms, delay: (70 * i).ms)
-                          .slideY(begin: 0.06, end: 0, duration: 480.ms, delay: (70 * i).ms, curve: Curves.easeOutCubic),
+                      child: Reveal(key: ValueKey('sec$i'), index: i, child: sections[i]),
                     ),
                 ],
               );
             },
           ),
-        ),
-            ),
-            Positioned(
-              top: 0,
-              right: -6,
-              child: IgnorePointer(child: _Poof(trigger: _poof)),
-            ),
-          ],
-        ),
       ),
     );
   }
 }
-
-const _subjectColors = [
-  Color(0xFF7C9BFF), Color(0xFF2DD4BF), Color(0xFFFDBA74), Color(0xFFF472B6), Color(0xFF4ADE80),
-  Color(0xFFA78BFA), Color(0xFFFACC15), Color(0xFF22D3EE), Color(0xFFFB7185), Color(0xFFA3E635),
-];
 
 TextStyle _display(double size, {Color? color, FontWeight weight = FontWeight.w800, double? height, double spacing = -0.5}) =>
     GoogleFonts.bricolageGrotesque(fontSize: size, fontWeight: weight, color: color, height: height, letterSpacing: spacing);
@@ -253,7 +206,9 @@ class _Header extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 8),
+        IconButton.filledTonal(tooltip: 'Search', onPressed: () => NexusCommandPaletteModal.show(context), icon: const Icon(Icons.search_rounded)),
+        const SizedBox(width: 6),
         _Avatar(name: name, pfp: pfp, onTap: onAvatar),
       ],
     );
@@ -353,12 +308,12 @@ double _moodEnergy(DayMood m) => switch (m) {
       DayMood.noClasses => 0.25,
     };
 
-({List<Color> colors, String label}) _moodStyle(DayMood m) => switch (m) {
-      DayMood.inClass => (colors: const [Color(0xFF6B4DFF), Color(0xFF241A7A)], label: 'IN CLASS'),
-      DayMood.soon => (colors: const [Color(0xFFFF9A1F), Color(0xFFFF3D81)], label: 'STARTING SOON'),
-      DayMood.free => (colors: const [Color(0xFF12B5A6), Color(0xFF123B6B)], label: 'NEXT UP'),
-      DayMood.done => (colors: const [Color(0xFF2DB87A), Color(0xFF0B3B34)], label: 'ALL DONE'),
-      DayMood.noClasses => (colors: const [Color(0xFFFF8A65), Color(0xFFB8336A)], label: 'FREE DAY'),
+String _moodLabel(DayMood m) => switch (m) {
+      DayMood.inClass => 'IN CLASS',
+      DayMood.soon => 'STARTING SOON',
+      DayMood.free => 'NEXT UP',
+      DayMood.done => 'ALL DONE',
+      DayMood.noClasses => 'FREE DAY',
     };
 
 String _clock(Duration d) {
@@ -368,6 +323,7 @@ String _clock(Duration d) {
   return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
 
+/// The one thing Home is for: what is on now or next, where it is, and how long is left.
 class _Hero extends StatelessWidget {
   final TodayState state;
   final DateTime now;
@@ -375,208 +331,105 @@ class _Hero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = _moodStyle(state.mood);
+    final accent = Theme.of(context).colorScheme.primary;
+    // deep enough for white text in both themes
+    final hsl = HSLColor.fromColor(accent);
+    final top = hsl.withLightness(0.30).withSaturation(hsl.saturation.clamp(0.0, 0.5)).toColor();
+    final bottom = hsl.withLightness(0.15).withSaturation(hsl.saturation.clamp(0.0, 0.45)).toColor();
     final cls = state.ongoing ?? state.next;
-    String big;
     String title;
-    String sub;
+    String left;
+    String when;
+    String room = '';
     double? progress;
     switch (state.mood) {
       case DayMood.inClass:
-        big = _clock(cls!.remainingAt(now) ?? Duration.zero);
-        title = cls.courseName;
-        sub = 'until ${DateFormat('h:mm a').format(cls.end ?? now)}  ·  ${cls.venue}';
+        title = cls!.courseName;
+        left = '${_clock(cls.remainingAt(now) ?? Duration.zero)} left';
+        when = 'until ${DateFormat('h:mm a').format(cls.end ?? now)}';
+        room = cls.venue;
         progress = cls.progressAt(now);
       case DayMood.soon:
       case DayMood.free:
-        big = _clock(cls!.startsInAt(now) ?? Duration.zero);
-        title = cls.courseName;
-        sub = '${VtopHelpers.formatItemTimeRange(cls.info)}  ·  ${cls.venue}';
+        title = cls!.courseName;
+        left = 'in ${_clock(cls.startsInAt(now) ?? Duration.zero)}';
+        when = VtopHelpers.formatItemTimeRange(cls.info);
+        room = cls.venue;
       case DayMood.done:
-        big = 'Done!';
         title = 'That is a wrap for today';
-        sub = '${state.total} classes finished';
+        left = 'Done';
+        when = '${state.total} classes finished';
       case DayMood.noClasses:
-        big = 'Free';
         title = 'Nothing on the timetable';
-        sub = 'Use the time well';
+        left = 'Free';
+        when = 'Use the time well';
     }
+    final soon = state.mood == DayMood.soon;
     return TiltCard(
-        child: AnimatedContainer(
-      duration: const Duration(milliseconds: 600),
-      curve: Curves.easeOut,
-      height: 218,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(34),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: style.colors),
-        boxShadow: [BoxShadow(color: style.colors.first.withValues(alpha: 0.35), blurRadius: 28, offset: const Offset(0, 14))],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(34),
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: NebulaBackground(
-                c1: style.colors.first,
-                c2: style.colors.last,
-                c3: Color.lerp(style.colors.first, Colors.white, 0.3)!,
-                energy: (_moodEnergy(state.mood) * 0.6 + StorageService.nebulaEnergy.value * 0.6).clamp(0.0, 1.0),
-              ),
-            ),
-            Positioned(right: -50, top: -60, child: _blob(210, 0.12)),
-            Positioned(left: -40, bottom: -70, child: _blob(180, 0.08)),
-            Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: HeroSkyPainter(now)))),
-            Positioned(
-              right: 8,
-              bottom: 6,
-              child: CharacterBadge(mood: state.mood, size: 104)
-                  .animate(onPlay: (c) => c.repeat(reverse: true))
-                  .moveY(begin: 0, end: -5, duration: 1800.ms, curve: Curves.easeInOut),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
-                    child: Text(style.label,
-                        style: GoogleFonts.dmSans(fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 1.1, color: style.colors.last)),
-                  ),
-                  const Spacer(),
-                  Text(big, style: _display(54, color: Colors.white, height: 1, spacing: -1.5)),
-                  const SizedBox(height: 6),
-                  SizedBox(
-                    width: 215,
-                    child: Text(title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: _display(16, color: Colors.white, weight: FontWeight.w700, height: 1.15, spacing: -0.2)),
-                  ),
-                  const SizedBox(height: 3),
-                  SizedBox(
-                    width: 215,
-                    child: Text(sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.dmSans(fontSize: 12, color: Colors.white.withValues(alpha: 0.82))),
-                  ),
-                  if (progress != null) ...[
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: SizedBox(
-                        width: 215,
-                        child: LinearProgressIndicator(
-                          value: progress,
-                          minHeight: 5,
-                          backgroundColor: Colors.white.withValues(alpha: 0.22),
-                          valueColor: const AlwaysStoppedAnimation(Colors.white),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(28),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [top, bottom]),
         ),
-      ),
-    ));
-  }
-
-  Widget _blob(double s, double a) => Container(
-        width: s,
-        height: s,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: a)),
-      );
-}
-
-/// A "shadow clone" appears in a puff of smoke each time a refresh finishes.
-class _Poof extends StatefulWidget {
-  final ValueListenable<int> trigger;
-  const _Poof({required this.trigger});
-
-  @override
-  State<_Poof> createState() => _PoofState();
-}
-
-class _PoofState extends State<_Poof> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
-
-  @override
-  void initState() {
-    super.initState();
-    widget.trigger.addListener(_go);
-  }
-
-  void _go() => _c.forward(from: 0);
-
-  @override
-  void dispose() {
-    widget.trigger.removeListener(_go);
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, _) {
-        final t = _c.value;
-        if (_c.isDismissed) return const SizedBox(height: 0);
-        final pop = Curves.easeOutBack.transform(((t - 0.10) / 0.28).clamp(0.0, 1.0));
-        final fade = 1 - Curves.easeIn.transform(((t - 0.72) / 0.28).clamp(0.0, 1.0));
-        return SizedBox(
-          width: 150,
-          height: 110,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              CustomPaint(size: const Size(150, 110), painter: _SmokePainter(t)),
-              Opacity(
-                opacity: fade.clamp(0.0, 1.0),
-                child: Transform.scale(scale: pop * 0.95 + 0.05, child: const CharacterBadge(size: 62)),
-              ),
-            ],
+        clipBehavior: Clip.antiAlias,
+        child: Stack(children: [
+          Positioned.fill(
+            child: NebulaBackground(c1: top, c2: bottom, c3: Color.lerp(top, Colors.white, 0.2)!, energy: (_moodEnergy(state.mood) * 0.4).clamp(0.0, 1.0)),
           ),
-        );
-      },
+          Positioned(right: 6, top: 6, child: CharacterBadge(mood: state.mood, size: 78)),
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_moodLabel(state.mood),
+                  style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: soon ? const Color(0xFFF2C287) : Colors.white70)),
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.only(right: 70),
+                child: Text(title,
+                    maxLines: 2, overflow: TextOverflow.ellipsis, style: _display(24, color: Colors.white, height: 1.1, spacing: -0.5)),
+              ),
+              const SizedBox(height: 16),
+              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    FittedBox(fit: BoxFit.scaleDown, child: Text(left, style: _display(34, color: Colors.white, height: 1, spacing: -0.8))),
+                    const SizedBox(height: 4),
+                    Text(when, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 12.5, color: Colors.white70)),
+                  ]),
+                ),
+                if (room.isNotEmpty) ...[
+                  const SizedBox(width: 12),
+                  Container(
+                    constraints: const BoxConstraints(maxWidth: 140),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(16)),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                      Text('ROOM', style: GoogleFonts.dmSans(fontSize: 9.5, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Colors.white60)),
+                      FittedBox(fit: BoxFit.scaleDown, child: Text(room, style: _display(19, color: Colors.white, spacing: -0.2))),
+                    ]),
+                  ),
+                ],
+              ]),
+              if (progress != null) ...[
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 4,
+                    backgroundColor: Colors.white.withValues(alpha: 0.2),
+                    valueColor: const AlwaysStoppedAnimation(Colors.white),
+                  ),
+                ),
+              ],
+            ]),
+          ),
+        ]),
+      ),
     );
   }
 }
 
-class _SmokePainter extends CustomPainter {
-  final double t;
-  const _SmokePainter(this.t);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final out = Curves.easeOutCubic.transform((t / 0.75).clamp(0.0, 1.0));
-    final alpha = math.pow(1 - (t / 0.85).clamp(0.0, 1.0), 1.4).toDouble();
-    if (alpha <= 0) return;
-    for (var i = 0; i < 12; i++) {
-      final ang = i * math.pi * 2 / 12 + (i.isEven ? 0.12 : -0.1);
-      final dist = (i.isEven ? 44.0 : 30.0) * out;
-      final r = (i.isEven ? 15.0 : 11.0) + 16 * out;
-      final pos = c + Offset(math.cos(ang), math.sin(ang) * 0.8) * dist;
-      canvas.drawCircle(pos, r, Paint()..color = const Color(0xFFEDEBF7).withValues(alpha: 0.85 * alpha));
-      canvas.drawCircle(pos + Offset(r * 0.25, r * 0.3), r * 0.7, Paint()..color = const Color(0xFFC9C5E0).withValues(alpha: 0.5 * alpha));
-    }
-    // a bright flash at the very start
-    final flash = (1 - (t / 0.2).clamp(0.0, 1.0));
-    if (flash > 0) canvas.drawCircle(c, 30 + 30 * (1 - flash), Paint()..color = Colors.white.withValues(alpha: 0.55 * flash));
-  }
-
-  @override
-  bool shouldRepaint(_SmokePainter old) => old.t != t;
-}
-
-/// A small sky behind the hero's right half that follows the real time: the sun crosses it
-/// between 6 am and 6 pm, then the moon rises with twinkling stars, and clouds drift all day.
 /// It stays faint and to the right so the countdown on the left stays easy to read.
 class HeroSkyPainter extends CustomPainter {
   final DateTime now;
@@ -615,8 +468,8 @@ class HeroSkyPainter extends CustomPainter {
 
     if (isDay) {
       final glow = 0.16 + 0.22 * arc;
-      canvas.drawCircle(center, 30, Paint()..color = const Color(0xFFFFD166).withValues(alpha: glow)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
-      canvas.drawCircle(center, 11.5, Paint()..color = const Color(0xFFFFE08A).withValues(alpha: 0.5 + 0.4 * arc));
+      canvas.drawCircle(center, 30, Paint()..color = const Color(0xFFCBB686).withValues(alpha: glow)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14));
+      canvas.drawCircle(center, 11.5, Paint()..color = const Color(0xFFCBB986).withValues(alpha: 0.5 + 0.4 * arc));
     } else {
       // stars twinkle; they fade in a little after sunset and out before sunrise
       final dark = arc.clamp(0.25, 1.0);
@@ -789,17 +642,62 @@ class _SkipCard extends StatelessWidget {
 
 // ---------------------------------------------------------------------------
 
-class _Rings extends StatelessWidget {
+/// Only the subjects that need something, in words.
+class _Warnings extends StatelessWidget {
+  final List<AttendanceWarning> items;
+  final VoidCallback onTap;
+  const _Warnings({required this.items, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return NexusSpringPress(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.orange.withValues(alpha: 0.5))),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Attendance below 75%', style: _display(15, color: p.ink, weight: FontWeight.w700, spacing: -0.1)),
+          const SizedBox(height: 10),
+          for (final w in items.take(3))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Row(children: [
+                SizedBox(width: 42, child: Text('${w.percent}%', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w800, color: p.orange))),
+                Expanded(child: Text(w.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w700, color: p.ink))),
+                const SizedBox(width: 8),
+                Text('attend next ${w.mustAttend}', style: GoogleFonts.dmSans(fontSize: 12, color: p.inkMuted)),
+              ]),
+            ),
+          if (items.length > 3)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 9),
+              child: Text('and ${items.length - 3} more', style: GoogleFonts.dmSans(fontSize: 12, color: p.inkMuted)),
+            ),
+        ]),
+      ),
+    );
+  }
+}
+
+class _Rings extends StatefulWidget {
   final List<dynamic> attendance;
   final VoidCallback onTap;
   const _Rings({required this.attendance, required this.onTap});
+
+  @override
+  State<_Rings> createState() => _RingsState();
+}
+
+class _RingsState extends State<_Rings> {
+  bool _open = false;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
     // pct is null for a subject VTOP lists but has not counted any class for yet
     final rows = <({String code, String name, double? pct})>[];
-    for (final r in attendance) {
+    for (final r in widget.attendance) {
       if (r is! Map) continue;
       final a = int.tryParse(r['attended_classes']?.toString() ?? '') ?? 0;
       final t = int.tryParse(r['total_classes']?.toString() ?? '') ?? 0;
@@ -809,11 +707,23 @@ class _Rings extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('EVERY SUBJECT', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: p.inkMuted)),
-        const SizedBox(height: 10),
-        if (rows.isEmpty)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => setState(() => _open = !_open),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(children: [
+              Text('EVERY SUBJECT', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: p.inkMuted)),
+              const Spacer(),
+              AnimatedRotation(turns: _open ? 0.5 : 0, duration: const Duration(milliseconds: 280), child: Icon(Icons.keyboard_arrow_down_rounded, size: 20, color: p.inkMuted)),
+            ]),
+          ),
+        ),
+        if (!_open)
+          const SizedBox.shrink()
+        else if (rows.isEmpty)
           NexusSpringPress(
-            onTap: onTap,
+            onTap: widget.onTap,
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.all(16),
@@ -842,7 +752,7 @@ class _Rings extends StatelessWidget {
               final pct = r.pct ?? 0.0;
               final tone = !known ? p.inkMuted : (pct >= 85 ? p.green : pct >= 75 ? p.orange : p.red);
               return NexusSpringPress(
-                onTap: onTap,
+                onTap: widget.onTap,
                 child: Container(
                   width: 92,
                   padding: const EdgeInsets.symmetric(vertical: 12),
@@ -898,9 +808,17 @@ class _Tile {
   const _Tile(this.label, this.icon, this.color, this.onTap);
 }
 
-class _Jump extends StatelessWidget {
+class _Jump extends StatefulWidget {
   final List<_Tile> items;
   const _Jump({required this.items});
+
+  @override
+  State<_Jump> createState() => _JumpState();
+}
+
+class _JumpState extends State<_Jump> {
+  static const _twoRows = 6;
+  bool _all = false;
 
   @override
   Widget build(BuildContext context) {
@@ -910,32 +828,52 @@ class _Jump extends StatelessWidget {
       children: [
         Text('JUMP TO', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: p.inkMuted)),
         const SizedBox(height: 10),
-        Wrap(
+        AnimatedSize(
+          duration: const Duration(milliseconds: 340),
+          curve: Curves.easeInOutCubic,
+          alignment: Alignment.topCenter,
+          child: Wrap(
           spacing: 10,
           runSpacing: 10,
           children: [
-            for (final t in items)
-              NexusSpringPress(
-                onTap: t.onTap,
+            for (final t in _all ? widget.items : widget.items.take(_twoRows))
+              Builder(builder: (tile) => NexusSpringPress(
+                onTap: () {
+                  growFrom(tile);
+                  t.onTap();
+                },
                 child: Container(
                   width: (MediaQuery.sizeOf(context).width - 40 - 20) / 3,
                   padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
                   decoration: BoxDecoration(
-                    color: t.color.withValues(alpha: p.isDark ? 0.16 : 0.12),
+                    color: p.surface,
+                    border: Border.all(color: p.line),
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(t.icon, size: 24, color: t.color),
+                      Icon(t.icon, size: 24, color: Theme.of(context).colorScheme.primary),
                       const SizedBox(height: 14),
                       Text(t.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: _display(13.5, color: p.ink, weight: FontWeight.w700, spacing: -0.1)),
                     ],
                   ),
                 ),
-              ),
+              )),
           ],
-        ),
+        )),
+        if (widget.items.length > _twoRows)
+          Center(
+            child: TextButton.icon(
+              onPressed: () => setState(() => _all = !_all),
+              icon: AnimatedRotation(
+                turns: _all ? 0.5 : 0,
+                duration: const Duration(milliseconds: 340),
+                child: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
+              ),
+              label: Text(_all ? 'Show less' : '${widget.items.length - _twoRows} more'),
+            ),
+          ),
       ],
     );
   }

@@ -61,9 +61,9 @@ class NexusLogoPainter extends CustomPainter {
   final double t;
   const NexusLogoPainter(this.t);
 
-  static const _top = Color(0xFF6B4DFF);
-  static const _bottom = Color(0xFFFF4D8D);
-  static const _dot = Color(0xFFFFD166);
+  static const _top = Color(0xFF8E82CA);
+  static const _bottom = Color(0xFFCA829C);
+  static const _dot = Color(0xFFCBB686);
 
   static double _seg(double t, double a, double b) => ((t - a) / (b - a)).clamp(0.0, 1.0);
 

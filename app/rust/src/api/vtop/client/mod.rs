@@ -4,6 +4,7 @@ pub mod biometric;
 pub mod builder;
 pub mod calendar;
 pub mod course_page;
+pub mod credits;
 pub mod faculty;
 pub mod grade_view;
 pub mod hostel;

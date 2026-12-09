@@ -7,30 +7,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'widget_sync_service.dart';
 
-/// Which character the home-screen widgets show.
+/// The picture the home-screen widgets and Home show: the user's own, or nothing.
 ///
-/// `naruto` is the art bundled with the app, `none` is a clean look and
-/// `custom` is a picture the user chose (from the gallery or a link). The
-/// custom picture is cropped square, shrunk and kept on the phone, where the
-/// native widgets read it directly.
-/// A bundled character: its id (stored in settings and read by the widgets), its name,
-/// and the picture shown in the picker. Every pack has the same four moods, in
-/// `assets/images/characters/{id}_{mood}.png` and as `widget_art_{id}_{mood}` on Android.
-class CharacterPack {
-  final String id;
-  final String label;
-  final String preview;
-  const CharacterPack(this.id, this.label, this.preview);
-}
-
+/// `custom` is a picture the user chose (from the gallery or a link). It is cropped square,
+/// shrunk and kept on the phone, where the native widgets read it directly. The app ships no
+/// characters of its own.
 class WidgetCharacter {
   WidgetCharacter._();
-
-  static const packs = [
-    CharacterPack('naruto', 'Naruto', 'assets/images/naruto_cool.png'),
-    CharacterPack('ds', 'Demon Slayer', 'assets/images/characters/ds_peace.png'),
-    CharacterPack('tr', 'Tokyo Revengers', 'assets/images/characters/tr_peace.png'),
-  ];
 
   static const activeKey = 'widget_character_active';
   static String nameOf(File f) => f.path.split(RegExp(r'[\\/]')).last;
@@ -40,10 +23,7 @@ class WidgetCharacter {
 
   static const modeKey = 'widget_character_mode';
   static const versionKey = 'widget_character_v';
-  static const naruto = 'naruto';
   static const none = 'none';
-  static const demonSlayer = 'ds';
-  static const tokyoRevengers = 'tr';
   static const custom = 'custom';
   static const tintKey = 'widget_tint';
   static const tintAuto = -1;
@@ -51,7 +31,8 @@ class WidgetCharacter {
 
   static Future<String> mode() async {
     final p = await SharedPreferences.getInstance();
-    return p.getString(modeKey) ?? naruto;
+    // anything else is a built-in character from an older version
+    return p.getString(modeKey) == custom ? custom : none;
   }
 
   static Future<File> customFile() async {
@@ -114,7 +95,7 @@ class WidgetCharacter {
   }
 
   /// Deletes one saved picture. If it was the one in use, the next saved picture takes over,
-  /// and with none left the widgets go back to Naruto. Nothing is left behind on the phone.
+  /// and with none left the widgets go back to no picture. Nothing is left behind on the phone.
   static Future<void> deleteFromLibrary(File f) async {
     final prefs = await SharedPreferences.getInstance();
     final active = prefs.getString(activeKey);
@@ -130,14 +111,14 @@ class WidgetCharacter {
     }
     await _clearCustomFile();
     await prefs.remove(activeKey);
-    if ((prefs.getString(modeKey) ?? naruto) == custom) {
-      await setMode(naruto);
+    if (prefs.getString(modeKey) == custom) {
+      await setMode(none);
     } else {
       await WidgetSyncService.update();
     }
   }
 
-  /// Deletes every saved picture and returns to Naruto if one of them was showing.
+  /// Deletes every saved picture and returns to no picture if one of them was showing.
   static Future<void> removeAllPictures() async {
     for (final f in await library()) {
       try {
@@ -147,8 +128,8 @@ class WidgetCharacter {
     await _clearCustomFile();
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(activeKey);
-    if ((prefs.getString(modeKey) ?? naruto) == custom) {
-      await setMode(naruto);
+    if (prefs.getString(modeKey) == custom) {
+      await setMode(none);
     } else {
       await WidgetSyncService.update();
     }

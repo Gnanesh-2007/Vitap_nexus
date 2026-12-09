@@ -255,7 +255,7 @@ class _SocialScreenState extends State<SocialScreen> {
   List<Widget> _lostKeys(AppPalette p) => [
         Container(
           padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(28), border: Border.all(color: p.line)),
+          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(Icons.key_off_rounded, size: 34, color: p.orange),
             const SizedBox(height: 12),
@@ -461,7 +461,7 @@ class _SocialScreenState extends State<SocialScreen> {
   Widget _header(AppPalette p, bool on) => Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: Row(children: [
-          Expanded(child: Text('Social', style: GoogleFonts.bricolageGrotesque(fontSize: 34, fontWeight: FontWeight.w800, color: p.ink, letterSpacing: -1))),
+          Expanded(child: Text('Social', style: GoogleFonts.bricolageGrotesque(fontSize: 38, fontWeight: FontWeight.w800, color: p.ink, letterSpacing: -1))),
           if (on) IconButton.filledTonal(tooltip: 'Social settings', onPressed: _openSettings, icon: const Icon(Icons.tune_rounded)),
         ]),
       );
@@ -482,7 +482,7 @@ class _SocialScreenState extends State<SocialScreen> {
     return [
       Container(
         padding: const EdgeInsets.all(22),
-        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(28), border: Border.all(color: p.line)),
+        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Social mode', style: GoogleFonts.bricolageGrotesque(fontSize: 26, fontWeight: FontWeight.w800, color: p.ink, letterSpacing: -0.8)),
           const SizedBox(height: 6),
@@ -564,7 +564,7 @@ class _SocialScreenState extends State<SocialScreen> {
       FadeSlideIn(
        child: Container(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(24), border: Border.all(color: p.line)),
+        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
         child: Row(children: [
           SocialAvatar(name: _me!.username, size: 46),
           const SizedBox(width: 12),
@@ -634,7 +634,7 @@ class _SocialScreenState extends State<SocialScreen> {
         child: Container(
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: p.line)),
+          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
           child: Row(children: [
             SocialAvatar(name: title, size: 44),
             const SizedBox(width: 12),

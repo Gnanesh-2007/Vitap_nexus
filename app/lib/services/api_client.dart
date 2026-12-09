@@ -1,3 +1,5 @@
+import '../utils/timetable_repair.dart';
+import '../widgets/offline_note.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
@@ -76,6 +78,7 @@ class ApiClient {
   VtopClient? _rustClient;
   bool _isRustAuthenticated = false;
   bool _otpPending = false;
+  DateTime? _otpSince;
   String? _currentUsername;
   String? _currentPassword;
   DateTime? _sessionCreatedAt;
@@ -182,6 +185,9 @@ class ApiClient {
     if (error is VtopError_NetworkError || error is VtopError_DnsError) {
       return 'Network unreachable. Please check your internet connection.';
     }
+    if (error is VtopError_ResponseReadError) {
+      return 'VTOP closed the connection before replying. Please try again.';
+    }
     if (error is VtopError_TimeoutError) {
       return 'VTOP took too long to respond. Please try again.';
     }
@@ -223,6 +229,18 @@ class ApiClient {
     final joined = _loginFlight.pendingFor(key);
     if (joined != null) {
       return joined;
+    }
+
+    // A code is waiting to be typed for this account. Signing in again now would make VTOP
+    // email a new one, and the code in the student's hand would be refused as incorrect.
+    final since = _otpSince;
+    if (_otpPending &&
+        _rustClient != null &&
+        _currentUsername == cleanUser &&
+        _currentPassword == password &&
+        since != null &&
+        DateTime.now().difference(since) < const Duration(minutes: 10)) {
+      return Future<VtopClient>.error(Exception('OTP verification is required to sync with VTOP.'));
     }
 
     if (_loginFlight.isRunning && !_otpPending) {
@@ -278,6 +296,7 @@ class ApiClient {
       }
 
       _otpPending = true;
+      _otpSince = DateTime.now();
       _isRustAuthenticated = false;
       final sid = 'rust_otp_${DateTime.now().millisecondsSinceEpoch}';
       _vtopSessionId = sid;
@@ -392,6 +411,7 @@ class ApiClient {
           password: activePass,
         );
         final result = await operation(client);
+        vtopUnreachable.value = false;
 
         if (cacheable && result != null) {
           _responseCache[cacheKey] = _CachedResponse(
@@ -410,6 +430,16 @@ class ApiClient {
           resetRustClient();
           await Future<void>.delayed(const Duration(milliseconds: 300));
           continue;
+        }
+        // VTOP often drops a connection half way. Asking once more usually works.
+        final dropped = e is VtopError_ResponseReadError || e is VtopError_NetworkError;
+        if (attempts < maxRetries && dropped && !_otpPending) {
+          await Future<void>.delayed(const Duration(milliseconds: 900));
+          continue;
+        }
+        if (dropped || e is VtopError_TimeoutError || e is VtopError_DnsError || e is VtopError_ConnectionRefused || e is VtopError_VtopServerError) {
+          const shown = {'/student/all_data', '/student/attendance', '/student/timetable', '/student/marks', '/student/exam_schedule'};
+          if (shown.contains(cachePath)) vtopUnreachable.value = true;
         }
         throw Exception(_formatVtopError(e));
       }
@@ -656,6 +686,7 @@ class ApiClient {
       };
     } on VtopError_LoginOtpRequired {
       _otpPending = true;
+      _otpSince = DateTime.now();
       _isRustAuthenticated = false;
       final sid = 'rust_otp_${DateTime.now().millisecondsSinceEpoch}';
       _vtopSessionId = sid;
@@ -821,8 +852,9 @@ class ApiClient {
               map['mentor_details'] ??= profile['mentor_details'];
             }
             if (map['timetable'] is Map) {
-              map['timetable'] = _normalizeTimetableMap(
-                Map<String, dynamic>.from(map['timetable'] as Map),
+              map['timetable'] = await _repaired(
+                _normalizeTimetableMap(Map<String, dynamic>.from(map['timetable'] as Map)),
+                null,
               );
             }
             if (map['marks'] is List) {
@@ -941,7 +973,7 @@ class ApiClient {
         return {
           'profile': profileMap,
           'attendance': attendanceList,
-          'timetable': timetableMap,
+          'timetable': timetableMap == null ? null : await _repaired(timetableMap, null),
           'marks': marksList,
           'exam_schedule': examScheduleList,
           'grade_history': gradeHistoryMap,
@@ -1101,6 +1133,12 @@ class ApiClient {
     return normalized;
   }
 
+  Future<Map<String, dynamic>> _repaired(Map<String, dynamic> fresh, String? semester) async => repairTimetable(
+        fresh,
+        saved: await StorageService.getCache('timetable', semesterId: semester) ?? await StorageService.getCache('timetable'),
+        attendance: await StorageService.getCache('attendance', semesterId: semester) ?? await StorageService.getCache('attendance'),
+      );
+
   Future<Map<String, dynamic>> fetchTimetable({
     required String username,
     required String password,
@@ -1118,7 +1156,7 @@ class ApiClient {
         );
         final decoded = jsonDecode(rawJson);
         if (decoded is Map) {
-          return _normalizeTimetableMap(Map<String, dynamic>.from(decoded));
+          return _repaired(_normalizeTimetableMap(Map<String, dynamic>.from(decoded)), semSubId);
         }
         return {};
       },
@@ -1225,6 +1263,39 @@ class ApiClient {
           semSubId: semSubId,
           marksList: list,
         );
+      },
+    );
+  }
+
+  Future<List<dynamic>> fetchCreditDistribution({
+    required String username,
+    required String password,
+  }) async {
+    return _executeRust<List<dynamic>>(
+      username: username,
+      password: password,
+      cachePath: '/student/credits',
+      cacheParams: const {},
+      operation: (client) async {
+        final decoded = jsonDecode(await rust_api.fetchCreditDistribution(client: client));
+        return decoded is List ? decoded : [];
+      },
+    );
+  }
+
+  Future<List<dynamic>> fetchCreditBaskets({
+    required String username,
+    required String password,
+    required String option,
+  }) async {
+    return _executeRust<List<dynamic>>(
+      username: username,
+      password: password,
+      cachePath: '/student/credit_baskets',
+      cacheParams: {'option': option},
+      operation: (client) async {
+        final decoded = jsonDecode(await rust_api.fetchCreditBaskets(client: client, option: option));
+        return decoded is List ? decoded : [];
       },
     );
   }

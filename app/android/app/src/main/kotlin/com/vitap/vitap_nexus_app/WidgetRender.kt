@@ -51,10 +51,10 @@ object WidgetRender {
     private const val W25 = 0x40FFFFFF
     private const val W14 = 0x24FFFFFF
     private const val INK = 0xFF1B1433.toInt()
-    private const val GREEN = 0xFF4ADE80.toInt()
-    private const val AMBER = 0xFFFFC53D.toInt()
-    private const val ROSE = 0xFFFB7185.toInt()
-    private const val MINT = 0xFF5EEAD4.toInt()
+    private const val GREEN = 0xFF6BBD89.toInt()
+    private const val AMBER = 0xFFC3AD79.toInt()
+    private const val ROSE = 0xFFD29AA2.toInt()
+    private const val MINT = 0xFF81C7BC.toInt()
 
     private class Palette(val top: Int, val bottom: Int, val glass: Int = 0)
 
@@ -63,16 +63,17 @@ object WidgetRender {
         val t = art.tint ?: return Palette(pal.top, pal.bottom, art.glass)
         val hsv = FloatArray(3)
         android.graphics.Color.colorToHSV(t, hsv)
-        val top = floatArrayOf(hsv[0], (hsv[1] * 0.95f).coerceIn(0.55f, 0.95f), 0.95f)
-        val bottom = floatArrayOf(hsv[0], (hsv[1] * 0.95f).coerceIn(0.6f, 1f), 0.28f)
+        val top = floatArrayOf(hsv[0], (hsv[1] * 0.6f).coerceIn(0.3f, 0.5f), 0.55f)
+        val bottom = floatArrayOf(hsv[0], (hsv[1] * 0.6f).coerceIn(0.3f, 0.5f), 0.18f)
         return Palette(android.graphics.Color.HSVToColor(top), android.graphics.Color.HSVToColor(bottom), art.glass)
     }
 
-    private val INDIGO = Palette(0xFF6D4DFF.toInt(), 0xFF281A82.toInt())
-    private val SUNSET = Palette(0xFFFF9A1F.toInt(), 0xFFFF3D81.toInt())
-    private val TEAL = Palette(0xFF15857A.toInt(), 0xFF0A2438.toInt())
-    private val PLUM = Palette(0xFF4A2F9E.toInt(), 0xFF130E2B.toInt())
-    private val CRIMSON = Palette(0xFFD02A3A.toInt(), 0xFF220610.toInt())
+    private val INDIGO = Palette(0xFF9084C8.toInt(), 0xFF38306C.toInt())
+    private val SUNSET = Palette(0xFFBA9364.toInt(), 0xFFC37993.toInt())
+    private val TEAL = Palette(0xFF306A65.toInt(), 0xFF14232E.toInt())
+    private val SLATE = Palette(0xFF2B3447.toInt(), 0xFF151A25.toInt())
+    private val PLUM = Palette(0xFF52408D.toInt(), 0xFF151227.toInt())
+    private val CRIMSON = Palette(0xFFAC4E57.toInt(), 0xFF220610.toInt())
 
     private val BLACK: Typeface by lazy { Typeface.create("sans-serif-black", Typeface.NORMAL) }
     private val BOLD: Typeface by lazy { Typeface.create("sans-serif", Typeface.BOLD) }
@@ -158,7 +159,7 @@ object WidgetRender {
     }
 
     /** The bold coloured card every widget sits on. */
-    private fun card(c: Canvas, w: Float, h: Float, pal: Palette) {
+    private fun card(c: Canvas, w: Float, h: Float, pal: Palette, bubbles: Boolean = true) {
         val r = min(30f, min(w, h) / 2f)
         val rect = RectF(0f, 0f, w, h)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -188,6 +189,7 @@ object WidgetRender {
             p.style = Paint.Style.FILL
         }
 
+        if (bubbles) {
         // Soft bubbles, clipped to the card: a little playfulness without gloss.
         c.save()
         c.clipPath(Path().apply { addRoundRect(rect, r, r, Path.Direction.CW) })
@@ -199,6 +201,7 @@ object WidgetRender {
         p.color = 0x0EFFFFFF
         c.drawCircle(w * 0.64f, h * 1.18f, h * 0.4f, p)
         c.restore()
+        }
 
         p.style = Paint.Style.STROKE
         p.strokeWidth = 1.4f
@@ -441,20 +444,30 @@ object WidgetRender {
     // 1b. Full day (4x3 and taller): every class of the day as its own card
     // ------------------------------------------------------------------
 
+    /** A subject colour with the glare taken out. */
+    private fun soft(color: Int): Int {
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(color, hsv)
+        hsv[1] = min(hsv[1], 0.45f)
+        hsv[2] = hsv[2].coerceIn(0.72f, 0.9f)
+        return android.graphics.Color.HSVToColor(hsv)
+    }
+
+    // Every time shown is a clock time, never "in 12 min": a widget the phone has not redrawn
+    // for a while then still reads correctly.
     fun schedule(snap: Snapshot?, w: Float, h: Float, density: Float, cal: Calendar, art: WidgetArt): Bitmap {
         val (bmp, c) = begin(w, h, density)
-        card(c, w, h, themed(PLUM, art))
+        card(c, w, h, themed(SLATE, art), bubbles = false)
         if (snap == null) {
             emptyState(c, w, h, art.bitmap("peace"), "Open the app once and your whole day shows up here.")
             return bmp
         }
 
-        val pad = 14f
+        val pad = 16f
         val now = WidgetData.minutesNow(cal)
-        val st = WidgetData.today(snap, cal)
         var list = snap.days[WidgetData.dayIndex(cal)]
         var live = true
-        var tag = dayLabel(cal, 0).uppercase()
+        var day = dayLabel(cal, 0)
         if (list.isEmpty()) {
             val next = WidgetData.nextDayWithClasses(snap, cal)
             if (next == null) {
@@ -463,32 +476,46 @@ object WidgetRender {
             }
             list = next.second
             live = false
-            tag = dayLabel(cal, next.first).uppercase()
+            day = dayLabel(cal, next.first)
+        }
+        val done = if (live) list.count { it.end <= now } else 0
+        val ongoing = if (live) list.firstOrNull { it.start <= now && now < it.end } else null
+        val nextUp = if (live && ongoing == null) list.firstOrNull { it.start > now } else null
+
+        // Header: the day, then one line about it.
+        val title = day.lowercase(Locale.getDefault()).replaceFirstChar { it.uppercase() }
+        val titleW = c.textL(title, pad, pad + 13f, tp(17f, WHITE, BLACK), w * 0.55f)
+        val summary = when {
+            !live -> "starts ${WidgetData.fmtTime(list.first().start)}"
+            done == list.size -> "all done"
+            else -> "over by ${WidgetData.fmtTime(list.maxOf { it.end })}"
+        }
+        c.textR(summary, w - pad, pad + 13f, tp(11f, W60, MEDIUM), w - pad * 2 - titleW - 12f)
+
+        // One segment per class, filled as the day goes.
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val barTop = pad + 22f
+        val segGap = 3f
+        val segW = (w - pad * 2 - segGap * (list.size - 1)) / list.size
+        list.forEachIndexed { i, item ->
+            val x = pad + i * (segW + segGap)
+            paint.color = when {
+                live && item.end <= now -> alpha(soft(snap.colorFor(item.code)), 0xFF)
+                item === ongoing -> WHITE
+                else -> 0x26FFFFFF
+            }
+            c.drawRoundRect(RectF(x, barTop, x + segW, barTop + 3.5f), 2f, 2f, paint)
         }
 
-        // Header: which day, how many classes, and what is happening right now.
-        val sw = sticker(c, tag, pad, pad + 10f, AMBER, INK, size = 10f, rot = 0f, maxW = w * 0.5f)
-        val sub = when {
-            !live -> "from ${WidgetData.fmtTime(list.first().start)}"
-            st.ongoing != null -> "ends in ${WidgetData.fmtDuration(st.ongoing.end - now)}"
-            st.upcoming.isNotEmpty() -> "next in ${WidgetData.fmtDuration(st.upcoming.first().start - now)}"
-            else -> "all done"
-        }
-        val subP = tp(11f, if (live && st.ongoing != null) AMBER else W80, BLACK)
-        val subW = c.textR(sub, w - pad, pad + 14f, subP, w * 0.4f)
-        val count = if (list.size == 1) "1 class" else "${list.size} classes"
-        c.textL(count, pad + sw + 9f, pad + 14f, tp(11f, W60, MEDIUM), w - pad * 2 - sw - subW - 18f)
-
-        // Rows. When the list is taller than the widget it scrolls to what matters: from the class
-        // you are in (or the next one), with a note about what is hidden.
-        val top = pad + 30f
-        val gap = 5f
-        val minRow = 31f
-        var avail = h - pad - top + 2f
+        // Rows on a rail. A long day starts from the class you are in, or the next one.
+        val top = barTop + 12f
+        val gap = 4f
+        val minRow = 32f
+        var avail = h - pad - top + 4f
         var shown = list
         var footer: String? = null
         if ((avail - gap * (list.size - 1)) / list.size < minRow) {
-            avail -= 16f
+            avail -= 14f
             val k = ((avail + gap) / (minRow + gap)).toInt().coerceIn(1, list.size)
             var s = if (!live) 0 else list.indexOfFirst { it.end > now }.let { if (it < 0) list.size - k else it }
             s = min(s, list.size - k)
@@ -499,120 +526,60 @@ object WidgetRender {
                 if (after > 0) "$after more" else null,
             ).joinToString("  ·  ")
         }
-        val rowH = min(50f, (avail - gap * (shown.size - 1)) / shown.size)
-        val two = rowH >= 38f
-        val ts = (rowH / 46f).coerceIn(0.85f, 1.08f)
-        val nextUp = if (live && st.ongoing == null) st.upcoming.firstOrNull() else null
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val r = min(14f, rowH / 2.4f)
+        val rowH = min(46f, (avail - gap * (shown.size - 1)) / shown.size)
+        val two = rowH >= 36f
+        val ts = (rowH / 42f).coerceIn(0.85f, 1.05f)
+        val railX = pad + 47f
+
+        if (shown.size > 1) {
+            paint.color = 0x22FFFFFF
+            c.drawRect(railX - 0.75f, top + rowH / 2f, railX + 0.75f, top + (shown.size - 1) * (rowH + gap) + rowH / 2f, paint)
+        }
 
         shown.forEachIndexed { i, item ->
             val y = top + i * (rowH + gap)
+            val mid = y + rowH / 2f
             val past = live && item.end <= now
-            val ongoing = live && item.start <= now && now < item.end
-            val isNext = item === nextUp
-            val col = snap.colorFor(item.code)
-            val rect = RectF(pad, y, w - pad, y + rowH)
+            val current = item === ongoing
+            val col = soft(snap.colorFor(item.code))
+            val bodyX = railX + 11f
 
-            paint.style = Paint.Style.FILL
-            paint.color = when {
-                ongoing -> 0x40FFFFFF
-                past -> 0x0FFFFFFF
-                else -> W14
+            if (current || item === nextUp) {
+                paint.color = if (current) alpha(col, 0x38) else 0x14FFFFFF
+                c.drawRoundRect(RectF(bodyX - 4f, y, w - pad + 6f, y + rowH), 12f, 12f, paint)
             }
-            c.drawRoundRect(rect, r, r, paint)
-            if (ongoing) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = 1.6f
-                paint.color = alpha(WHITE, 0xB0)
-                c.drawRoundRect(RectF(rect.left + 0.8f, rect.top + 0.8f, rect.right - 0.8f, rect.bottom - 0.8f), r, r, paint)
-                paint.style = Paint.Style.FILL
-            }
-            paint.color = alpha(col, if (past) 0x66 else 0xFF)
-            c.drawRoundRect(RectF(pad + 6f, y + 7f, pad + 9.5f, y + rowH - 7f), 2f, 2f, paint)
-
-            // What goes on the right: a sticker and a sub-line, a tick, or just the length.
-            val rightEdge = w - pad - 10f
-            var rightW = 0f
-            val lenP = tp(10f * ts, if (past) W60 else W80, MEDIUM)
-            val lenText = WidgetData.fmtDuration(item.end - item.start)
-            when {
-                ongoing || isNext -> {
-                    val label = if (ongoing) "NOW" else "NEXT"
-                    val subText = if (ongoing) "${WidgetData.fmtDuration(item.end - now)} left"
-                    else "in ${WidgetData.fmtDuration(item.start - now)}"
-                    val stickerW = tp(9f, INK, BLACK, 0.05f).measureText(label) + 18f
-                    if (two) {
-                        sticker(c, label, rightEdge - stickerW, y + rowH * 0.34f, AMBER, INK, size = 9f, rot = 0f)
-                        val sp = tp(9.5f * ts, W80, MEDIUM)
-                        val sw2 = c.textR(subText, rightEdge, y + rowH * 0.8f, sp, w * 0.3f)
-                        rightW = max(stickerW, sw2)
-                    } else {
-                        sticker(c, label, rightEdge - stickerW, y + rowH / 2f, AMBER, INK, size = 9f, rot = 0f)
-                        rightW = stickerW
-                    }
-                }
-                past -> {
-                    val cx = rightEdge - 8f
-                    val cy = y + rowH / 2f
-                    paint.color = alpha(GREEN, 0x55)
-                    c.drawCircle(cx, cy, 8.5f, paint)
-                    paint.style = Paint.Style.STROKE
-                    paint.strokeWidth = 2f
-                    paint.strokeCap = Paint.Cap.ROUND
-                    paint.color = GREEN
-                    c.drawPath(
-                        Path().apply {
-                            moveTo(cx - 3.6f, cy + 0.2f); lineTo(cx - 1f, cy + 2.8f); lineTo(cx + 3.8f, cy - 2.6f)
-                        },
-                        paint,
-                    )
-                    paint.style = Paint.Style.FILL
-                    paint.strokeCap = Paint.Cap.BUTT
-                    rightW = 17f
-                }
-                else -> {
-                    val base = y + rowH / 2f - (lenP.ascent() + lenP.descent()) / 2f
-                    rightW = c.textR(lenText, rightEdge, base, lenP, w * 0.25f)
-                }
+            paint.color = if (past) 0x55FFFFFF else col
+            c.drawCircle(railX, mid, if (current) 5f else 3.5f, paint)
+            if (current) {
+                paint.color = WHITE
+                c.drawCircle(railX, mid, 2f, paint)
             }
 
-            // Time column, then the class and where it is.
-            val tx = pad + 17f
-            val nameX = tx + 40f
-            val nameMax = rightEdge - rightW - 10f - nameX
-            val nameCol = if (past) W60 else WHITE
-            val startP = tp(12.5f * ts, nameCol, BLACK)
-            val endP = tp(9.5f * ts, W60, MEDIUM)
-            val nameP = tp(13f * ts, nameCol, BLACK)
-            val venueP = tp(10.5f * ts, if (past) alpha(WHITE, 0x55) else W60, MEDIUM)
+            val ink = if (past) W60 else WHITE
+            val startP = tp(12f * ts, ink, BLACK)
+            val nameP = tp(12.5f * ts, ink, BOLD)
+            val smallP = tp(10f * ts, if (past) alpha(WHITE, 0x55) else W60, MEDIUM)
             val start = WidgetData.fmtTime(item.start).substringBefore(' ')
-            val end = WidgetData.fmtTime(item.end).substringBefore(' ')
+            val where = when {
+                current -> "till ${WidgetData.fmtTime(item.end)}"
+                item === nextUp -> "up next"
+                else -> ""
+            }
+            val textX = bodyX + 4f
             if (two) {
-                c.textL(start, tx, y + rowH * 0.43f, startP)
-                c.textL(end, tx, y + rowH * 0.76f, endP)
-                c.textL(classTitle(item), nameX, y + rowH * 0.43f, nameP, nameMax)
-                c.textL(item.venue.ifBlank { WidgetData.fmtRange(item) }, nameX, y + rowH * 0.76f, venueP, nameMax)
-                if (ongoing && rowH >= 42f) {
-                    val x0 = nameX
-                    val x1 = rightEdge - rightW - 10f
-                    if (x1 - x0 > 30f) {
-                        val frac = ((now - item.start).toFloat() / max(1, item.end - item.start)).coerceIn(0f, 1f)
-                        paint.color = W25
-                        c.drawRoundRect(RectF(x0, y + rowH - 7f, x1, y + rowH - 4f), 1.5f, 1.5f, paint)
-                        paint.color = col
-                        c.drawRoundRect(RectF(x0, y + rowH - 7f, x0 + (x1 - x0) * frac, y + rowH - 4f), 1.5f, 1.5f, paint)
-                    }
-                }
+                c.textL(start, pad, y + rowH * 0.43f, startP, 40f)
+                c.textL(WidgetData.fmtTime(item.end).substringBefore(' '), pad, y + rowH * 0.78f, smallP, 40f)
+                c.textL(classTitle(item), textX, y + rowH * 0.43f, nameP, w - pad - textX)
+                val line = listOf(item.venue, where).filter { it.isNotBlank() }.joinToString("  ·  ")
+                c.textL(line.ifBlank { item.code }, textX, y + rowH * 0.78f, smallP, w - pad - textX)
             } else {
-                val base = y + rowH / 2f - (nameP.ascent() + nameP.descent()) / 2f
-                c.textL(start, tx, base, startP)
-                val used = c.textL(classTitle(item), nameX, base, nameP, nameMax)
-                val room = nameMax - used - 8f
-                if (item.venue.isNotBlank() && room > 40f) c.textL(item.venue, nameX + used + 8f, base, venueP, room)
+                val base = mid - (nameP.ascent() + nameP.descent()) / 2f
+                c.textL(start, pad, base, startP, 40f)
+                val venueW = if (item.venue.isBlank()) 0f else c.textR(item.venue, w - pad, base, smallP, w * 0.25f)
+                c.textL(classTitle(item), textX, base, nameP, w - pad - textX - venueW - 8f)
             }
         }
-        footer?.let { c.textL(it, pad + 4f, h - pad + 2f, tp(9.5f, W60, MEDIUM), w - pad * 2) }
+        footer?.let { c.textL(it, pad, h - pad + 5f, tp(9.5f, W60, MEDIUM), w - pad * 2) }
         return bmp
     }
 
@@ -666,7 +633,7 @@ object WidgetRender {
             else -> "peace"
         }
 
-        sticker(c, if (ongoing) "ENDS IN" else "STARTS IN", pad, pad + 10f * s, WHITE, 0xFFB4234A.toInt(), size = 9.5f * s)
+        sticker(c, if (ongoing) "ENDS IN" else "STARTS IN", pad, pad + 10f * s, WHITE, 0xFF944359.toInt(), size = 9.5f * s)
 
         // Character top-right, clear of the countdown on the left.
         val pic = art.bitmap(mood)
@@ -734,7 +701,7 @@ object WidgetRender {
             val pic = art.bitmap(if (low > 0) "fight" else "peace")
             val artH = artHeight(pic, 42f, 60f)
             val aw = art(c, pic, w - pad + 4f, pad + artH + 4f, artH)
-            val sw = sticker(c, "ATTENDANCE", pad, pad + 11f, MINT, 0xFF053B36.toInt(), size = 10f)
+            val sw = sticker(c, "ATTENDANCE", pad, pad + 11f, MINT, 0xFF142C2A.toInt(), size = 10f)
             if (w >= 230f) {
                 val label = if (waiting) "no classes counted yet" else if (low > 0) "$low below 75%" else "all above 75%"
                 val col = if (waiting) W80 else if (low > 0) ROSE else GREEN
@@ -942,7 +909,7 @@ object WidgetRender {
     }
 
     // ------------------------------------------------------------------
-    // 5. Exam countdown (2x2): crimson, the Sharingan is watching
+    // 5. Exam countdown (2x2): crimson, a countdown
     // ------------------------------------------------------------------
 
     fun exam(snap: Snapshot?, w: Float, h: Float, density: Float, cal: Calendar, art: WidgetArt): Bitmap {
@@ -977,7 +944,7 @@ object WidgetRender {
             return bmp
         }
 
-        // The Sharingan, big and half out of the top-right corner, behind the number.
+        // The user's picture, if any, half out of the top-right corner behind the number.
         val days = ((next.dayMillis - todayMs) / 86_400_000.0).roundToInt()
         c.save()
         c.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, w, h), 30f, 30f, Path.Direction.CW) })

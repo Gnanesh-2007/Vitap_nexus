@@ -76,13 +76,13 @@ class _CgpaCalculatorScreenState extends ConsumerState<CgpaCalculatorScreen> {
   bool _hasPrefetchedVtop = false;
 
   final List<Map<String, dynamic>> _gradeOptions = [
-    {'grade': 'S', 'points': 10, 'label': 'S (10 pts)', 'color': Color(0xFF10B981)},
-    {'grade': 'A', 'points': 9, 'label': 'A (9 pts)', 'color': Color(0xFF3B82F6)},
-    {'grade': 'B', 'points': 8, 'label': 'B (8 pts)', 'color': Color(0xFF6366F1)},
-    {'grade': 'C', 'points': 7, 'label': 'C (7 pts)', 'color': Color(0xFF8B5CF6)},
-    {'grade': 'D', 'points': 6, 'label': 'D (6 pts)', 'color': Color(0xFFF59E0B)},
-    {'grade': 'E', 'points': 5, 'label': 'E (5 pts)', 'color': Color(0xFFEC4899)},
-    {'grade': 'F', 'points': 0, 'label': 'F (0 pts)', 'color': Color(0xFFEF4444)},
+    {'grade': 'S', 'points': 10, 'label': 'S (10 pts)', 'color': Color(0xFF3C8D72)},
+    {'grade': 'A', 'points': 9, 'label': 'A (9 pts)', 'color': Color(0xFF708FC2)},
+    {'grade': 'B', 'points': 8, 'label': 'B (8 pts)', 'color': Color(0xFF8687CB)},
+    {'grade': 'C', 'points': 7, 'label': 'C (7 pts)', 'color': Color(0xFF9B86CB)},
+    {'grade': 'D', 'points': 6, 'label': 'D (6 pts)', 'color': Color(0xFFB38D4D)},
+    {'grade': 'E', 'points': 5, 'label': 'E (5 pts)', 'color': Color(0xFFC2729A)},
+    {'grade': 'F', 'points': 0, 'label': 'F (0 pts)', 'color': Color(0xFFC27171)},
   ];
 
   @override

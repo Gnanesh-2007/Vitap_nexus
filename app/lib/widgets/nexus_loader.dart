@@ -71,8 +71,8 @@ class _LoaderPainter extends CustomPainter {
     );
 
     final dot = c + Offset(math.cos(head), math.sin(head)) * r;
-    canvas.drawCircle(dot, w * 0.95, Paint()..color = const Color(0xFFFFD166).withValues(alpha: 0.3)..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.9));
-    canvas.drawCircle(dot, w * 0.62, Paint()..color = const Color(0xFFFFD166));
+    canvas.drawCircle(dot, w * 0.95, Paint()..color = const Color(0xFFCBB686).withValues(alpha: 0.3)..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.9));
+    canvas.drawCircle(dot, w * 0.62, Paint()..color = const Color(0xFFCBB686));
   }
 
   @override

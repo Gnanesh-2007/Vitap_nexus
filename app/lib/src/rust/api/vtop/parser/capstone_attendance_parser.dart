@@ -3,11 +3,10 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
-import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
-import 'package:meta/meta.dart' as meta;
-
 import '../../../frb_generated.dart';
 import '../types/capstone_attendance.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+import 'package:meta/meta.dart' as meta;
 
 // These functions are ignored because they are not marked as `pub`: `at`, `cells`, `clean`, `header_index`, `parse_info`, `parse_punches`, `parse_summary`, `value`
 

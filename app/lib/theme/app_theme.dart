@@ -29,15 +29,15 @@ class NexusPageTransitions extends PageTransitionsBuilder {
 /// All 7 Material 3 dynamic seed themes matching the reference app:
 /// Blue, Sakura, Forest, Lemonade, Vapour Wave, Nightfall, Cocoa.
 enum NexusSeedTheme {
-  blue('Blue', Colors.blue),
-  sakura('Sakura', Color.fromARGB(255, 252, 180, 241)),
-  forest('Forest', Color(0xFFB2C5B3)),
-  lime('Lemonade', Color.fromARGB(255, 251, 236, 106)),
-  vapourWave('Vapour Wave', Color(0xFF1fc3ff)),
-  nightfall('Nightfall', Color(0xFF0262A5)),
-  cocoa('Cocoa', Color.fromARGB(255, 255, 202, 184)),
+  blue('Monsoon', Color(0xFF4E7396)),
+  sakura('Rosewood', Color(0xFFA9677A)),
+  forest('Sage', Color(0xFF6F8F72)),
+  lime('Saffron milk', Color(0xFFB99355)),
+  vapourWave('Lagoon', Color(0xFF4C8C8A)),
+  nightfall('Iris dusk', Color(0xFF6E6A9E)),
+  cocoa('Clay', Color(0xFFB07259)),
   /// Hidden: only offered after the secret gesture has been found.
-  hokage('Hokage', Color(0xFFE8590C));
+  hokage('Ember', Color(0xFFAB6B49));
 
   const NexusSeedTheme(this.displayName, this.seedColor);
 
@@ -95,11 +95,11 @@ class AppPalette {
     ink: Color(0xFF17202A),
     inkSoft: Color(0xFF47525E),
     inkMuted: Color(0xFF68737E),
-    navy: Color(0xFF1E56A0),
-    blue: Color(0xFF2563EB),
-    green: Color(0xFF278B68),
-    orange: Color(0xFFE47543),
-    red: Color(0xFFC84C43),
+    navy: Color(0xFF395A85),
+    blue: Color(0xFF5876B8),
+    green: Color(0xFF378167),
+    orange: Color(0xFFBE8369),
+    red: Color(0xFFB65B55),
     isDark: false,
   );
 
@@ -112,11 +112,11 @@ class AppPalette {
     ink: Color(0xFFF8FAFC),
     inkSoft: Color(0xFFB4C3D6),
     inkMuted: Color(0xFF8496AE),
-    navy: Color(0xFF93C5FD),
-    blue: Color(0xFF60A5FA),
-    green: Color(0xFF10B981),
-    orange: Color(0xFFFB923C),
-    red: Color(0xFFEF4444),
+    navy: Color(0xFF86A6CB),
+    blue: Color(0xFF86A5CB),
+    green: Color(0xFF3C8D72),
+    orange: Color(0xFFC39874),
+    red: Color(0xFFC27171),
     isDark: true,
   );
 
@@ -138,8 +138,8 @@ class AppPalette {
       inkMuted: cs.outline,
       navy: cs.primary,
       blue: cs.primary,
-      green: isDark ? const Color(0xFF10B981) : const Color(0xFF278B68),
-      orange: isDark ? const Color(0xFFFB923C) : const Color(0xFFE47543),
+      green: isDark ? const Color(0xFF3C8D72) : const Color(0xFF378167),
+      orange: isDark ? const Color(0xFFC39874) : const Color(0xFFBE8369),
       red: cs.error,
       isDark: isDark,
     );
@@ -216,18 +216,18 @@ class AppTheme {
   static const Color cardBorder = Color(0xFFE2DED5);
   static const Color cardBorderLight = Color(0xFFEAE7E0);
 
-  static const Color primary = Color(0xFF356AE6);
-  static const Color primaryAccent = Color(0xFF356AE6);
-  static const Color cyanAccent = Color(0xFF356AE6);
+  static const Color primary = Color(0xFF607BBB);
+  static const Color primaryAccent = Color(0xFF607BBB);
+  static const Color cyanAccent = Color(0xFF607BBB);
 
-  static const Color emeraldAccent = Color(0xFF278B68);
-  static const Color amberAccent = Color(0xFFE47543);
-  static const Color roseAccent = Color(0xFFC84C43);
+  static const Color emeraldAccent = Color(0xFF378167);
+  static const Color amberAccent = Color(0xFFBE8369);
+  static const Color roseAccent = Color(0xFFB65B55);
   static const Color purpleAccent = Color(0xFF172B4D);
 
-  static const Color success = Color(0xFF278B68);
-  static const Color warning = Color(0xFFE47543);
-  static const Color error = Color(0xFFC84C43);
+  static const Color success = Color(0xFF378167);
+  static const Color warning = Color(0xFFBE8369);
+  static const Color error = Color(0xFFB65B55);
 
   static const LinearGradient primaryGradient = LinearGradient(
     colors: [primary, primary],
@@ -328,12 +328,28 @@ class AppTheme {
         centerTitle: false,
         iconTheme: IconThemeData(color: cs.onSurface),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), minimumSize: const Size(0, 46)),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: SegmentedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+      ),
+      chipTheme: base.chipTheme.copyWith(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+      sliderTheme: base.sliderTheme.copyWith(trackHeight: 5),
+      dialogTheme: DialogThemeData(backgroundColor: cardBg, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
+      popupMenuTheme: PopupMenuThemeData(color: cardBg, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
       cardTheme: CardThemeData(
         color: cardBg,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(20),
           side: BorderSide(
             color: cs.outlineVariant.withValues(alpha: isDarkMode ? 0.35 : 0.5),
             width: 1,
@@ -371,7 +387,7 @@ class AppTheme {
           backgroundColor: cs.primary,
           foregroundColor: cs.onPrimary,
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -380,7 +396,7 @@ class AppTheme {
         modalBackgroundColor: cardBg,
         elevation: 8,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(36)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
       ),
     );

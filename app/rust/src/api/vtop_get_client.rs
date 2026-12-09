@@ -781,3 +781,19 @@ pub async fn handle_login_otp(client: &mut VtopClient, otp_code: String) -> Resu
 pub async fn handle_login_otp_resend(client: &mut VtopClient) -> Result<(), VtopError> {
     client.resend_login_otp().await
 }
+
+/// Credits earned and required per category, as JSON.
+#[flutter_rust_bridge::frb()]
+pub async fn fetch_credit_distribution(client: &mut VtopClient) -> Result<String, VtopError> {
+    let rows = client.get_credit_distribution().await?;
+    serde_json::to_string(&rows)
+        .map_err(|e| VtopError::ParseError(format!("Failed to serialize credits: {}", e)))
+}
+
+/// The baskets inside one credit category (UC, PC, PE or UE), as JSON.
+#[flutter_rust_bridge::frb()]
+pub async fn fetch_credit_baskets(client: &mut VtopClient, option: String) -> Result<String, VtopError> {
+    let rows = client.get_credit_baskets(&option).await?;
+    serde_json::to_string(&rows)
+        .map_err(|e| VtopError::ParseError(format!("Failed to serialize baskets: {}", e)))
+}

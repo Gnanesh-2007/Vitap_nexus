@@ -47,7 +47,7 @@ class Snapshot(
     val attTotal: Int,
     val courses: List<CourseItem>,
     val exams: List<ExamItem>,
-    val character: String = "naruto", // naruto | none | custom
+    val character: String = "none", // none | custom
     val glass: Int = 0, // 0 = solid, 1..100 = glass
     val tint: Int? = null, // ARGB, -1 = from the picture, null = each widget's own colours
 ) {
@@ -76,12 +76,12 @@ class DayState(
 object WidgetData {
     private const val PREFS = "FlutterSharedPreferences"
     private const val KEY = "flutter.nexus_widget_snapshot"
-    private const val DEFAULT_ACCENT = 0xFF8FB4FF.toInt()
+    private const val DEFAULT_ACCENT = 0xFF9CAED3.toInt()
 
     val SUBJECT_COLORS = intArrayOf(
-        0xFF7C9BFF.toInt(), 0xFF5EEAD4.toInt(), 0xFFFDBA74.toInt(), 0xFFF9A8D4.toInt(),
-        0xFF86EFAC.toInt(), 0xFFC4B5FD.toInt(), 0xFFFCD34D.toInt(), 0xFF67E8F9.toInt(),
-        0xFFFCA5A5.toInt(), 0xFFBEF264.toInt(),
+        0xFF9CA9D3.toInt(), 0xFF81C7BC.toInt(), 0xFFD3B89C.toInt(), 0xFFD39CBA.toInt(),
+        0xFF9CD3B0.toInt(), 0xFFA89CD3.toInt(), 0xFFC7B782.toInt(), 0xFF92C7CE.toInt(),
+        0xFFD39C9C.toInt(), 0xFFB4CB8B.toInt(),
     )
 
     fun isLab(type: String): Boolean {
@@ -186,7 +186,7 @@ object WidgetData {
             attTotal = att?.optInt("t") ?: 0,
             courses = courses,
             exams = exams,
-            character = o.optString("char", "naruto"),
+            character = o.optString("char", "none"),
             glass = o.optInt("glass", 0),
             tint = if (o.isNull("tint")) null else o.optLong("tint").toInt(),
         )

@@ -119,7 +119,7 @@ class StorageService {
   static Future<void> initCache([String? username]) async {
     try {
       _prefs = await SharedPreferences.getInstance();
-      calmMode.value = _prefs!.getBool('calm_mode') ?? false;
+      calmMode.value = _prefs!.getBool('calm_mode') ?? true;
       socialEnabled.value = _prefs!.getBool('social_enabled') ?? false;
       secretUnlocked.value = _prefs!.getBool('secret_unlocked') ?? false;
       nebulaEnergy.value = _prefs!.getDouble('nebula_energy') ?? 0.5;
@@ -1030,7 +1030,7 @@ class StorageService {
   static final ValueNotifier<int> avatarChanged = ValueNotifier<int>(0);
 
   /// Calm mode turns off the moving shader backgrounds (saves battery on older phones).
-  static final ValueNotifier<bool> calmMode = ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> calmMode = ValueNotifier<bool>(true);
 
   /// Set once the hidden gesture has been found; unlocks the secret theme and the Lab.
   static final ValueNotifier<bool> secretUnlocked = ValueNotifier<bool>(false);

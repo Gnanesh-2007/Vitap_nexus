@@ -154,10 +154,10 @@ void main() {
     ));
     await settle(t);
 
-    await t.tap(find.text('Social').first);
+    await t.tap(find.byIcon(Icons.forum_rounded).first);
     await t.pump();
     expect(AppMode.social.value, isTrue);
-    await t.tap(find.text('Campus'));
+    await t.tap(find.byIcon(Icons.school_rounded));
     await t.pump();
     expect(AppMode.social.value, isFalse);
 

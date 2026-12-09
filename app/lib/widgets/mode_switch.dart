@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../theme/app_theme.dart';
 
@@ -37,21 +36,15 @@ class ModeSwitch extends StatelessWidget {
                     HapticFeedback.selectionClick();
                     AppMode.social.value = value;
                   },
-                  child: Center(
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(icon, size: 16, color: selected ? onAccent : p.inkMuted),
-                      const SizedBox(width: 6),
-                      Text(label, style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w800, color: selected ? onAccent : p.inkMuted)),
-                    ]),
-                  ),
+                  child: Center(child: Icon(icon, size: 16, color: selected ? onAccent : p.inkMuted)),
                 ),
               ),
             );
         return SizedBox(
-          width: 230,
-          height: 40,
+          width: 92,
+          height: 34,
           child: Container(
-            padding: const EdgeInsets.all(4),
+            padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(color: p.soft, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
             child: Stack(children: [
               AnimatedAlign(

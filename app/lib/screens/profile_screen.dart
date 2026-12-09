@@ -1,3 +1,4 @@
+import '../widgets/grow_route.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -7,6 +8,7 @@ import '../widgets/motion/nexus_motion.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../providers/auth_provider.dart';
 import '../providers/theme_provider.dart';
@@ -17,17 +19,22 @@ import '../services/storage_service.dart';
 import '../services/widget_character.dart';
 import '../theme/app_theme.dart';
 import '../utils/semester_info.dart';
+import '../utils/app_info.dart';
+import '../widgets/id_card_flip.dart';
 import '../widgets/nexus_app_bar.dart';
 import '../widgets/reminders_sheet.dart';
 import '../widgets/sheet_kit.dart';
+import '../widgets/sync_tile.dart';
 import '../widgets/tilt_card.dart';
 import '../widgets/widget_character_sheet.dart';
 import 'cgpa_calculator_screen.dart';
+import 'app_pages.dart';
+import 'credits_screen.dart';
 import 'goal_screen.dart';
 import 'exam_war_room_screen.dart';
 import '../utils/secret_gesture.dart';
 import 'login_screen.dart';
-import 'onboarding_screen.dart';
+import 'attendance_planner_screen.dart';
 import 'vtop_webview_screen.dart';
 
 // ============================================================================
@@ -54,13 +61,14 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   bool _isPrivacyEnabled = false;
+  bool _settingsOpen = false;
   bool _isSyncing = false;
   bool _biometricEnabled = false;
   String? _appLockPin;
   String? _customAvatarPath;
   List<Map<String, dynamic>> _localSemesters = [];
   bool _remindersOn = false;
-  String _characterLabel = 'Naruto';
+  String _characterLabel = 'None';
   final List<Offset> _trail = [];
   final TapCounter _taps = TapCounter();
   List<NexusSeedTheme> get _themes =>
@@ -70,7 +78,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     if (StorageService.secretUnlocked.value) return;
     HapticFeedback.heavyImpact();
     StorageService.setSecretUnlocked(true);
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Something hidden just opened. Look at Colours.')));
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Something hidden just opened. Look in Settings, under Colours.')));
     setState(() {});
   }
 
@@ -112,11 +120,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     try {
       final on = await ReminderService.enabled();
       final mode = await WidgetCharacter.mode();
-      final label = switch (mode) {
-        WidgetCharacter.custom => 'Your picture',
-        WidgetCharacter.none => 'None',
-        _ => WidgetCharacter.packs.firstWhere((p) => p.id == mode, orElse: () => WidgetCharacter.packs.first).label,
-      };
+      final label = mode == WidgetCharacter.custom ? 'Your picture' : 'None';
       if (mounted) {
         setState(() {
           _remindersOn = on;
@@ -396,7 +400,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     _RoundButton(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).maybePop()),
                     const SizedBox(width: 12),
                   ],
-                  Expanded(child: Text('You', style: _display(40, p.ink, spacing: -1.2))),
+                  Expanded(child: Text('You', style: _display(38, p.ink, spacing: -1.2))),
                   _RoundButton(icon: Icons.sync_rounded, spinning: _isSyncing, onTap: _isSyncing ? null : _handleSync, tooltip: 'Sync now'),
                 ],
               ),
@@ -410,7 +414,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   if (recognizesN(_trail)) _unlockSecret();
                   _trail.clear();
                 },
-                child: _StudentPass(
+                child: IdCardFlip(
+                user: regNo,
+                front: _StudentPass(
                 name: name,
                 regNo: regNo,
                 cgpa: cgpa,
@@ -423,8 +429,47 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 onTogglePrivacy: () => _togglePrivacyMode(!_isPrivacyEnabled),
                 onAvatar: () => _showAvatarPickerSheet(base64Pfp),
                 onSemester: _showSemesterSheet,
-              )),
+              ))),
 
+              const SizedBox(height: 14),
+              const SyncTile(),
+
+              // ---- tools
+              heading('Tools'),
+              GridView.count(
+                crossAxisCount: 3,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.98,
+                shrinkWrap: true,
+                padding: EdgeInsets.zero,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  _ToolTile(icon: Icons.local_fire_department_rounded, label: 'Exam war room', onTap: () => _open(const ExamWarRoomScreen())),
+                  _ToolTile(icon: Icons.donut_large_rounded, label: 'Credits', onTap: () => _open(const CreditsScreen())),
+                  _ToolTile(icon: Icons.flag_rounded, label: 'Goals', onTap: () => _open(GoalScreen(initialData: _gradeHistory()))),
+                  _ToolTile(icon: Icons.calculate_rounded, label: 'CGPA lab', onTap: () => _open(const CgpaCalculatorScreen())),
+                  _ToolTile(icon: Icons.public_rounded, label: 'VTOP', onTap: () => _open(const VtopWebViewScreen())),
+                  _ToolTile(icon: Icons.luggage_rounded, label: 'Leave planner', onTap: () => _open(const AttendancePlannerScreen())),
+                ],
+              ),
+
+              // ---- settings, folded into one card
+              const SizedBox(height: 22),
+              _WideTile(
+                icon: _settingsOpen ? Icons.expand_less_rounded : Icons.tune_rounded,
+                title: 'Settings',
+                subtitle: _settingsOpen ? 'Tap to close' : 'Theme, lock, reminders, colours',
+                accent: accent,
+                onTap: () => setState(() => _settingsOpen = !_settingsOpen),
+              ),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeInOutCubic,
+                alignment: Alignment.topCenter,
+                child: !_settingsOpen
+                    ? const SizedBox(width: double.infinity)
+                    : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               // ---- the board of switches
               GestureDetector(behavior: HitTestBehavior.opaque, onTap: () { if (_taps.hit()) _unlockSecret(); }, child: heading('Switches')),
               GridView.count(
@@ -514,7 +559,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               const SizedBox(height: 12),
               _WideTile(
                 icon: Icons.emoji_emotions_outlined,
-                title: 'Your character',
+                title: 'Widget picture',
                 subtitle: _characterLabel,
                 accent: accent,
                 onTap: () async {
@@ -527,7 +572,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               heading('Colours'),
               Container(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-                decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(28), border: Border.all(color: p.line)),
+                decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
                 child: SizedBox(
                   height: 96,
                   child: ListView.separated(
@@ -550,19 +595,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ),
               ),
-
-              // ---- tools
-              heading('Tools'),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  _ToolChip(icon: Icons.local_fire_department_rounded, label: 'Exam war room', onTap: () => _open(const ExamWarRoomScreen())),
-                  _ToolChip(icon: Icons.flag_rounded, label: 'Goals', onTap: () => _open(GoalScreen(initialData: _gradeHistory()))),
-                  _ToolChip(icon: Icons.calculate_rounded, label: 'CGPA lab', onTap: () => _open(const CgpaCalculatorScreen())),
-                  _ToolChip(icon: Icons.public_rounded, label: 'VTOP in the app', onTap: () => _open(const VtopWebViewScreen())),
-                  _ToolChip(icon: Icons.auto_awesome_rounded, label: 'Replay the tour', onTap: () => _open(const OnboardingScreen(isReplay: true))),
-                ],
+                      ]),
               ),
 
               // ---- account
@@ -588,19 +621,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 accent: accent,
                 onTap: () => _open(ManageCredentialsPage(authState: auth, localSemesters: _localSemesters)),
               ),
-              const SizedBox(height: 22),
+              // ---- the app itself
+              heading('Nexus'),
+              Wrap(alignment: WrapAlignment.spaceBetween, runSpacing: 14, children: [
+                _Bubble(icon: Icons.support_agent_rounded, label: 'Help', onTap: () => _open(const HelpPage())),
+                _Bubble(icon: Icons.quiz_rounded, label: 'FAQ', onTap: () => _open(const FaqPage())),
+                _Bubble(
+                  icon: Icons.ios_share_rounded,
+                  label: 'Share',
+                  onTap: () => SharePlus.instance.share(ShareParams(text: 'VITAP Nexus, a VTOP app for VIT-AP students: ${AppInfo.releases}')),
+                ),
+                _Bubble(icon: Icons.shield_rounded, label: 'Privacy', onTap: () => _open(const PrivacyPage())),
+                _Bubble(icon: Icons.new_releases_rounded, label: "What's new", onTap: () => _open(const WhatsNewPage())),
+                _Bubble(icon: Icons.info_rounded, label: 'About', onTap: () => _open(const AboutPage())),
+              ]),
+              const SizedBox(height: 26),
               HoldToLogout(onConfirmed: _logout),
 
               // ---- footer
               const SizedBox(height: 28),
               Center(
                 child: GestureDetector(
-                  onTap: () => showLicensePage(context: context, applicationName: 'VITAP Nexus'),
+                  onTap: () => _open(const AboutPage()),
                   child: Column(
                     children: [
                       Text('VITAP Nexus', style: _display(15, p.inkSoft, spacing: -0.2)),
                       const SizedBox(height: 2),
-                      Text('Made by a VIT-AP student  ·  Open-source licences', style: GoogleFonts.dmSans(fontSize: 11.5, color: p.inkMuted)),
+                      Text('Version ${AppInfo.version}  ·  Not affiliated with VIT-AP University', style: GoogleFonts.dmSans(fontSize: 11.5, color: p.inkMuted)),
                     ],
                   ),
                 ),
@@ -620,7 +667,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   void _open(Widget screen) {
     HapticFeedback.selectionClick();
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    Navigator.of(context).push(growRoute<void>(screen));
   }
 }
 
@@ -990,7 +1037,7 @@ class _WideTile extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(26), border: Border.all(color: p.line)),
+        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
         child: Row(
           children: [
             Container(
@@ -1018,27 +1065,70 @@ class _WideTile extends StatelessWidget {
   }
 }
 
-class _ToolChip extends StatelessWidget {
+class _ToolTile extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  const _ToolChip({required this.icon, required this.label, required this.onTap});
+  const _ToolTile({required this.icon, required this.label, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final color = Theme.of(context).colorScheme.primary;
     return NexusSpringPress(
-      onTap: onTap,
+      onTap: () {
+        growFrom(context);
+        onTap();
+      },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(color: p.soft, borderRadius: BorderRadius.circular(22)),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 18, color: p.ink),
-            const SizedBox(width: 8),
-            Text(label, style: GoogleFonts.bricolageGrotesque(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.ink)),
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(color: color.withValues(alpha: p.isDark ? 0.24 : 0.16), borderRadius: BorderRadius.circular(15)),
+              child: Icon(icon, size: 21, color: color),
+            ),
+            const SizedBox(height: 9),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w700, color: p.ink)),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A round button with its name underneath, three to a row.
+class _Bubble extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _Bubble({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return LayoutBuilder(
+      builder: (context, _) => SizedBox(
+        width: ((MediaQuery.sizeOf(context).width - 40) / 3).floorToDouble(),
+        child: NexusSpringPress(
+          onTap: () {
+            growFrom(context);
+            onTap();
+          },
+          child: Column(children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: p.surface, border: Border.all(color: p.line)),
+              child: Icon(icon, size: 23, color: Theme.of(context).colorScheme.primary),
+            ),
+            const SizedBox(height: 7),
+            Text(label, style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w700, color: p.ink)),
+          ]),
         ),
       ),
     );
@@ -1341,7 +1431,7 @@ class ProfileDetailPage extends StatelessWidget {
               child: Text(title.toUpperCase(), style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.4, color: p.inkMuted)),
             ),
             Container(
-              decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(28), border: Border.all(color: p.line)),
+              decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
               child: Column(
                 children: [
                   for (var i = 0; i < shown.length; i++) ...[
@@ -1596,7 +1686,7 @@ class _ManageCredentialsPageState extends State<ManageCredentialsPage> {
             child: Container(
               height: 58,
               alignment: Alignment.center,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(29), gradient: LinearGradient(colors: [accent, Color.lerp(accent, const Color(0xFFFF4D8D), 0.45)!])),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(29), gradient: LinearGradient(colors: [accent, Color.lerp(accent, const Color(0xFFCA829C), 0.45)!])),
               child: _saving
                   ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white))
                   : Text('Save', style: _display(17, Colors.white, spacing: -0.2)),

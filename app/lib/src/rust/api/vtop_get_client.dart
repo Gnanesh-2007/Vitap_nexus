@@ -3,10 +3,9 @@
 
 // ignore_for_file: invalid_use_of_internal_member, unused_import, unnecessary_import
 
+import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:meta/meta.dart' as meta;
-
-import '../frb_generated.dart';
 import 'vtop/types/faculty.dart';
 import 'vtop/types/grade_course_history.dart';
 import 'vtop/types/grade_history.dart';
@@ -673,3 +672,18 @@ Future<void> handleLoginOtpResend({required VtopClient client}) => RustLib
     .instance
     .api
     .crateApiVtopGetClientHandleLoginOtpResend(client: client);
+
+/// Credits earned and required per category, as JSON.
+Future<String> fetchCreditDistribution({required VtopClient client}) => RustLib
+    .instance
+    .api
+    .crateApiVtopGetClientFetchCreditDistribution(client: client);
+
+/// The baskets inside one credit category (UC, PC, PE or UE), as JSON.
+Future<String> fetchCreditBaskets({
+  required VtopClient client,
+  required String option,
+}) => RustLib.instance.api.crateApiVtopGetClientFetchCreditBaskets(
+  client: client,
+  option: option,
+);

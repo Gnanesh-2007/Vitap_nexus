@@ -141,9 +141,9 @@ class _GradesScreenState extends ConsumerState<GradesScreen> {
       case 'A':
         return _blue;
       case 'B':
-        return const Color(0xFF6575C5);
+        return const Color(0xFF6B79BF);
       case 'C':
-        return const Color(0xFFC48A21);
+        return const Color(0xFFA08045);
       case 'D':
       case 'E':
         return _orange;
@@ -151,7 +151,7 @@ class _GradesScreenState extends ConsumerState<GradesScreen> {
       case 'N':
         return _red;
       case 'P':
-        return const Color(0xFF328C9B);
+        return const Color(0xFF3E848F);
       default:
         return _blue;
     }
@@ -517,19 +517,19 @@ class _GradesScreenState extends ConsumerState<GradesScreen> {
         : 1.0;
 
     String standingLabel = 'ACADEMIC RECORD';
-    Color standingColor = const Color(0xFF79B7FF);
+    Color standingColor = const Color(0xFF86A6CB);
     if (numericGpa >= 9.0) {
       standingLabel = 'CHANCELLOR DISTINCTION • 9.0+';
-      standingColor = const Color(0xFF4ADE80);
+      standingColor = const Color(0xFF69BF88);
     } else if (numericGpa >= 8.0) {
       standingLabel = 'FIRST CLASS WITH DISTINCTION';
-      standingColor = const Color(0xFFF2B35B);
+      standingColor = const Color(0xFFCAAC83);
     } else if (numericGpa >= 6.5) {
       standingLabel = 'FIRST CLASS STANDING';
-      standingColor = const Color(0xFF79B7FF);
+      standingColor = const Color(0xFF86A6CB);
     } else if (numericGpa > 0) {
       standingLabel = 'ACTIVE STANDING';
-      standingColor = const Color(0xFFFBBF24);
+      standingColor = const Color(0xFFBCA363);
     }
 
     return Container(
@@ -643,7 +643,7 @@ class _GradesScreenState extends ConsumerState<GradesScreen> {
                   label: gpaLabel,
                   value: gpa,
                   icon: Icons.auto_graph_rounded,
-                  accent: const Color(0xFFF2B35B),
+                  accent: const Color(0xFFCAAC83),
                 ),
               ),
               const SizedBox(width: 10),
@@ -652,7 +652,7 @@ class _GradesScreenState extends ConsumerState<GradesScreen> {
                   label: 'CREDITS EARNED',
                   value: earned,
                   icon: Icons.school_outlined,
-                  accent: const Color(0xFF79B7FF),
+                  accent: const Color(0xFF86A6CB),
                 ),
               ),
             ],
@@ -710,7 +710,7 @@ class _GradesScreenState extends ConsumerState<GradesScreen> {
                     minHeight: 5,
                     backgroundColor: Colors.white.withValues(alpha: 0.12),
                     valueColor: const AlwaysStoppedAnimation<Color>(
-                      Color(0xFF79B7FF),
+                      Color(0xFF86A6CB),
                     ),
                   ),
                 ),

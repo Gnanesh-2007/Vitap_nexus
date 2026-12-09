@@ -1,7 +1,6 @@
+import '../widgets/offline_note.dart';
 import 'package:flutter/material.dart';
-import '../widgets/liquid_capsule.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../services/storage_service.dart';
 import '../social/message_alerts.dart';
@@ -133,7 +132,14 @@ class _MainNavScreenState extends State<MainNavScreen> with WidgetsBindingObserv
         child: Scaffold(
           backgroundColor: palette.paper,
           body: Column(children: [
-            SafeArea(bottom: false, child: const Padding(padding: EdgeInsets.only(top: 6, bottom: 8), child: ModeSwitch())),
+            // The switch shows on Home, and in Social so there is a way back.
+            SafeArea(
+              bottom: false,
+              child: social || _currentIndex == 0
+                  ? const Padding(padding: EdgeInsets.fromLTRB(16, 6, 16, 4), child: Align(alignment: Alignment.centerLeft, child: ModeSwitch()))
+                  : const SizedBox(width: double.infinity),
+            ),
+            if (!social) OfflineNote(cacheKey: const ['all_data', 'attendance', 'timetable', 'marks', 'exam_schedule'][_currentIndex]),
             Expanded(
               child: MediaQuery.removePadding(
                 context: context,
@@ -143,9 +149,12 @@ class _MainNavScreenState extends State<MainNavScreen> with WidgetsBindingObserv
                 child: IndexedStack(
                   index: social ? 1 : 0,
                   children: [
-                    IndexedStack(
+                    _TabFade(
                       index: _currentIndex,
-                      children: List.generate(_navItems.length, (i) => _getScreen(i)),
+                      child: IndexedStack(
+                        index: _currentIndex,
+                        children: List.generate(_navItems.length, (i) => _getScreen(i)),
+                      ),
                     ),
                     social ? const SocialScreen() : const SizedBox.shrink(),
                   ],
@@ -170,61 +179,31 @@ class _MainNavScreenState extends State<MainNavScreen> with WidgetsBindingObserv
     );
   }
 
-  /// A floating, rounded dock. The active tab grows into a coloured capsule with its name.
-  /// Tabs sit in a Stack and slide to computed positions, so the bar can never overflow.
+  /// A quiet bar: icons only, the chosen one lifts, and a short line stretches over to it.
   Widget _floatingBar(AppPalette palette) {
-    final dark = palette.isDark;
-    final base = dark ? const Color(0xFF1B1B24) : const Color(0xFF15151D);
-    final hsl = HSLColor.fromColor(Theme.of(context).colorScheme.primary);
-    final accent = hsl.withLightness(hsl.lightness.clamp(0.0, 0.42)).withSaturation(hsl.saturation.clamp(0.5, 1.0)).toColor();
-    const dur = Duration(milliseconds: 300);
-    const curve = Curves.easeOutCubic;
-    Widget bar = Container(
-      height: 64,
-      padding: const EdgeInsets.all(6),
+    final accent = Theme.of(context).colorScheme.primary;
+    return Container(
+      height: 62,
       decoration: BoxDecoration(
-        color: base,
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: Colors.white.withValues(alpha: dark ? 0.08 : 0.04)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: dark ? 0.45 : 0.22), blurRadius: 24, offset: const Offset(0, 10))],
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.line),
       ),
       child: LayoutBuilder(
         builder: (context, c) {
-          final n = _navItems.length;
-          final selW = c.maxWidth * 0.34;
-          final otherW = (c.maxWidth - selW) / (n - 1);
-          final sel = _currentIndex;
-          double leftOf(int i) => i <= sel ? i * otherW : i * otherW + (selW - otherW);
-          return Stack(
-            children: [
-              // The capsule moves like a drop of liquid under the active tab.
-              Positioned.fill(
-                child: LiquidCapsule(
-                  left: sel * otherW,
-                  width: selW,
-                  colors: [accent, Color.lerp(accent, const Color(0xFFFF6FA8), 0.55)!],
-                ),
-              ),
-              for (var i = 0; i < n; i++)
-                AnimatedPositioned(
-                  duration: dur,
-                  curve: curve,
-                  left: leftOf(i),
-                  width: i == sel ? selW : otherW,
-                  top: 0,
-                  bottom: 0,
-                  child: _dockItem(i, _navItems[i]),
-                ),
-            ],
-          );
+          final w = c.maxWidth / _navItems.length;
+          return Stack(children: [
+            _Underline(index: _currentIndex, slot: w, color: accent),
+            Row(children: [for (var i = 0; i < _navItems.length; i++) Expanded(child: _dockItem(i, _navItems[i]))]),
+          ]);
         },
       ),
     );
-    return bar;
   }
 
   Widget _dockItem(int index, _NavTabItem item) {
     final selected = _currentIndex == index;
+    final p = AppPalette.of(context);
     return Semantics(
       button: true,
       selected: selected,
@@ -232,32 +211,121 @@ class _MainNavScreenState extends State<MainNavScreen> with WidgetsBindingObserv
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _onTabSelected(index),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              selected ? item.activeIcon : item.icon,
-              size: 22,
-              color: selected ? Colors.white : Colors.white.withValues(alpha: 0.58),
-            ),
-            if (selected)
-              Flexible(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: Text(
-                    item.label,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.fade,
-                    style: GoogleFonts.bricolageGrotesque(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white),
-                  ),
-                ),
+        child: SizedBox.expand(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: selected ? 1 : 0),
+            duration: const Duration(milliseconds: 360),
+            curve: Curves.easeOutBack,
+            builder: (context, t, _) => Transform.translate(
+              offset: Offset(0, -4 * t),
+              child: Icon(
+                selected ? item.activeIcon : item.icon,
+                size: 23 + 2 * t,
+                color: Color.lerp(p.inkMuted, Theme.of(context).colorScheme.primary, t.clamp(0.0, 1.0)),
               ),
-          ],
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// The line under the chosen icon. Its front end runs ahead and its back end catches up, so it
+/// stretches on the way over.
+class _Underline extends StatefulWidget {
+  final int index;
+  final double slot;
+  final Color color;
+  const _Underline({required this.index, required this.slot, required this.color});
+
+  @override
+  State<_Underline> createState() => _UnderlineState();
+}
+
+class _UnderlineState extends State<_Underline> with SingleTickerProviderStateMixin {
+  static const _length = 18.0;
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 420), value: 1);
+  late int _from = widget.index;
+
+  @override
+  void didUpdateWidget(_Underline old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) {
+      _from = old.index;
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  double _leftOf(int i) => i * widget.slot + (widget.slot - _length) / 2;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) {
+          final a = _leftOf(_from), b = _leftOf(widget.index);
+          final fast = Curves.easeOutCubic.transform(_c.value);
+          final slow = Curves.easeInCubic.transform(_c.value);
+          final right = b > a;
+          final left = a + (b - a) * (right ? slow : fast);
+          final end = a + _length + (b - a) * (right ? fast : slow);
+          return Positioned(
+            left: left,
+            width: end - left,
+            bottom: 8,
+            height: 4,
+            child: DecoratedBox(decoration: BoxDecoration(color: widget.color, borderRadius: BorderRadius.circular(2))),
+          );
+        },
+      );
+}
+
+/// The new tab slides in from its side. The child stays mounted, so tabs keep their state.
+class _TabFade extends StatefulWidget {
+  final int index;
+  final Widget child;
+  const _TabFade({required this.index, required this.child});
+
+  @override
+  State<_TabFade> createState() => _TabFadeState();
+}
+
+class _TabFadeState extends State<_TabFade> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 380), value: 1);
+  late final _a = CurvedAnimation(parent: _c, curve: Curves.easeOutQuart);
+  double _side = 1;
+
+  @override
+  void didUpdateWidget(_TabFade old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) {
+      _side = widget.index > old.index ? 1 : -1;
+      _c.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _a,
+        child: widget.child,
+        builder: (_, child) => Opacity(
+          opacity: (0.35 + 0.65 * _a.value).clamp(0.0, 1.0),
+          child: FractionalTranslation(translation: Offset(0.14 * _side * (1 - _a.value), 0), child: child),
+        ),
+      );
 }
 
 class _NavTabItem {

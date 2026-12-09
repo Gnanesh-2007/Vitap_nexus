@@ -14,6 +14,7 @@ pub mod parse_biometric;
 pub mod semested_id_parser;
 
 pub mod digital_assignment_parser;
+pub mod credits_parser;
 pub mod grade_history_parser;
 pub mod hostel;
 pub mod outing_form_parser;

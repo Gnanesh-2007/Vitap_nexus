@@ -8,6 +8,8 @@ VITAP Nexus keeps your VTOP data on your phone. The only part that uses a server
 - Your VTOP login, attendance, marks, timetable and exam data stay on your phone. They are fetched
   straight from VTOP and are never sent to a Nexus server.
 - No analytics, no ads, no account with us.
+- A picture of your ID card, if you add one behind your student pass, is kept only inside the app on
+  your phone and is never uploaded.
 
 ## Friends mode (optional)
 

@@ -66,8 +66,8 @@ void main() {
       AppMode.social.value = false;
       await t.pumpWidget(MaterialApp(theme: e.value, home: const Scaffold(body: Center(child: ModeSwitch()))));
       final cs = e.value.colorScheme;
-      final label = t.widget<Text>(find.text('Campus'));
-      expect(label.style!.color, cs.onPrimary);
+      final icon = t.widget<Icon>(find.byIcon(Icons.school_rounded));
+      expect(icon.color, cs.onPrimary);
       expect(contrast(cs.onPrimary, cs.primary), greaterThanOrEqualTo(4.5));
     });
   }

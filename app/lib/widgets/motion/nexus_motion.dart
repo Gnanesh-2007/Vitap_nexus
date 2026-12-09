@@ -1,3 +1,4 @@
+import 'reveal.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -786,55 +787,11 @@ class _SpotlightPainter extends CustomPainter {
 class AnimeStaggerItem extends StatelessWidget {
   final int index;
   final Widget child;
-  final Duration baseDelay;
-  final Duration itemDuration;
-  final double slideOffset;
 
-  const AnimeStaggerItem({
-    super.key,
-    required this.index,
-    required this.child,
-    this.baseDelay = const Duration(milliseconds: 30),
-    this.itemDuration = const Duration(milliseconds: 320),
-    this.slideOffset = 18.0,
-  });
+  const AnimeStaggerItem({super.key, required this.index, required this.child});
 
   @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.of(context).disableAnimations) {
-      return child;
-    }
-
-    final totalDelayMs = (index * baseDelay.inMilliseconds).clamp(0, 400);
-
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0.0, end: 1.0),
-      duration: itemDuration,
-      curve: Curves.easeOutCubic,
-      builder: (context, value, animChild) {
-        return Opacity(
-          opacity: value,
-          child: Transform.translate(
-            offset: Offset(0, (1.0 - value) * slideOffset),
-            child: animChild,
-          ),
-        );
-      },
-      child: FutureBuilder<bool>(
-        future: Future.delayed(Duration(milliseconds: totalDelayMs), () => true),
-        builder: (context, snapshot) {
-          if (snapshot.hasData && snapshot.data == true) {
-            return child;
-          }
-          // Hold invisible until stagger delay passes
-          return Opacity(
-            opacity: 0,
-            child: child,
-          );
-        },
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Reveal(index: index, child: child);
 }
 
 // ============================================================================

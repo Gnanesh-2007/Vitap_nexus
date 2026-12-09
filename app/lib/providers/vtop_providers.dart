@@ -731,7 +731,7 @@ final attendanceProvider = FutureProvider<List<dynamic>>((ref) async {
     debugPrint('attendanceProvider network error (falling back to cache): $e');
     final fallback = await StorageService.getCache('attendance', username: auth.username, semesterId: semId) ??
         await StorageService.getCache('attendance', username: auth.username);
-    if (fallback is List && fallback.isNotEmpty) {
+    if (fallback is List) {
       return List<dynamic>.from(fallback);
     }
     final allFallback = await StorageService.getCache('all_data', username: auth.username, semesterId: semId) ??
@@ -848,7 +848,7 @@ final marksProvider = FutureProvider<List<dynamic>>((ref) async {
     debugPrint('marksProvider network error (falling back to cache): $e');
     final fallback = await StorageService.getCache('marks', username: auth.username, semesterId: semId) ??
         await StorageService.getCache('marks', username: auth.username);
-    if (fallback is List && fallback.isNotEmpty) {
+    if (fallback is List) {
       return List<dynamic>.from(fallback);
     }
     final allFallback = await StorageService.getCache('all_data', username: auth.username, semesterId: semId) ??
@@ -1026,7 +1026,7 @@ final examScheduleProvider = FutureProvider<List<dynamic>>((ref) async {
     debugPrint('examScheduleProvider network error (falling back to cache): $e');
     final fallback = await StorageService.getCache('exam_schedule', username: auth.username, semesterId: semId) ??
         await StorageService.getCache('exam_schedule', username: auth.username);
-    if (fallback is List && fallback.isNotEmpty) {
+    if (fallback is List) {
       return List<dynamic>.from(fallback);
     }
     final allFallback = await StorageService.getCache('all_data', username: auth.username, semesterId: semId) ??

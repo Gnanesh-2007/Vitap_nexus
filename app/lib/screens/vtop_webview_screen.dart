@@ -307,7 +307,9 @@ class _VtopWebViewScreenState extends ConsumerState<VtopWebViewScreen> {
               _setState(() {
                 _isLoading = false;
                 _errorMessage =
-                    'Failed to load VTOP portal: ${error.description}';
+                    error.description.contains('ERR_CONNECTION')
+                        ? 'VTOP closed the connection. This is usually brief: try again, or switch between Wi-Fi and mobile data.'
+                        : 'Failed to load VTOP portal: ${error.description}';
               });
             }
           },

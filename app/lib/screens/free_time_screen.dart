@@ -1,3 +1,4 @@
+import '../widgets/nexus_app_bar.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -93,17 +94,10 @@ class _FreeTimeScreenState extends State<FreeTimeScreen> {
     final f = widget.friend.username;
     return Scaffold(
       backgroundColor: p.paper,
-      appBar: AppBar(
-        backgroundColor: p.paper,
-        surfaceTintColor: Colors.transparent,
-        title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Free time', style: GoogleFonts.bricolageGrotesque(fontSize: 19, fontWeight: FontWeight.w800, color: p.ink)),
-          Text('with @$f', style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w700, color: p.inkMuted)),
-        ]),
-      ),
+      appBar: NexusAppBar(title: 'Free time', subtitle: 'with @$f'),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 28), children: [
+          : ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 28), children: [
               FadeSlideIn(child: _statusCard(p, f)),
               const SizedBox(height: 12),
               _shareCard(p, f, accent),
@@ -126,7 +120,7 @@ class _FreeTimeScreenState extends State<FreeTimeScreen> {
   Widget _card(AppPalette p, Widget child) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: p.line)),
+        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
         child: child,
       );
 

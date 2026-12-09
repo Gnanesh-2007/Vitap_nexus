@@ -21,6 +21,7 @@ import 'api/vtop/parser/attendance_parser.dart';
 import 'api/vtop/parser/calendar_parser.dart';
 import 'api/vtop/parser/capstone_attendance_parser.dart';
 import 'api/vtop/parser/course_page_parser.dart';
+import 'api/vtop/parser/credits_parser.dart';
 import 'api/vtop/parser/digital_assignment_parser.dart';
 import 'api/vtop/parser/exam_schedule_parser.dart';
 import 'api/vtop/parser/faculty/parseabout.dart';
@@ -781,10 +782,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CoursesResponse dco_decode_courses_response(dynamic raw);
 
   @protected
+  CreditBasket dco_decode_credit_basket(dynamic raw);
+
+  @protected
+  CreditCategory dco_decode_credit_category(dynamic raw);
+
+  @protected
   DigitalAssignments dco_decode_digital_assignments(dynamic raw);
 
   @protected
   ExamScheduleRecord dco_decode_exam_schedule_record(dynamic raw);
+
+  @protected
+  double dco_decode_f_32(dynamic raw);
 
   @protected
   FacultyDetails dco_decode_faculty_details(dynamic raw);
@@ -858,6 +868,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<CourseOption> dco_decode_list_course_option(dynamic raw);
+
+  @protected
+  List<CreditBasket> dco_decode_list_credit_basket(dynamic raw);
+
+  @protected
+  List<CreditCategory> dco_decode_list_credit_category(dynamic raw);
 
   @protected
   List<DigitalAssignments> dco_decode_list_digital_assignments(dynamic raw);
@@ -1573,6 +1589,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CoursesResponse sse_decode_courses_response(SseDeserializer deserializer);
 
   @protected
+  CreditBasket sse_decode_credit_basket(SseDeserializer deserializer);
+
+  @protected
+  CreditCategory sse_decode_credit_category(SseDeserializer deserializer);
+
+  @protected
   DigitalAssignments sse_decode_digital_assignments(
     SseDeserializer deserializer,
   );
@@ -1581,6 +1603,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ExamScheduleRecord sse_decode_exam_schedule_record(
     SseDeserializer deserializer,
   );
+
+  @protected
+  double sse_decode_f_32(SseDeserializer deserializer);
 
   @protected
   FacultyDetails sse_decode_faculty_details(SseDeserializer deserializer);
@@ -1670,6 +1695,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<CourseOption> sse_decode_list_course_option(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CreditBasket> sse_decode_list_credit_basket(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<CreditCategory> sse_decode_list_credit_category(
     SseDeserializer deserializer,
   );
 
@@ -2535,6 +2570,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_credit_basket(CreditBasket self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_credit_category(
+    CreditCategory self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_digital_assignments(
     DigitalAssignments self,
     SseSerializer serializer,
@@ -2545,6 +2589,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     ExamScheduleRecord self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_f_32(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_faculty_details(
@@ -2663,6 +2710,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_course_option(
     List<CourseOption> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_credit_basket(
+    List<CreditBasket> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_credit_category(
+    List<CreditCategory> self,
     SseSerializer serializer,
   );
 

@@ -1,3 +1,5 @@
+import '../widgets/skeleton.dart';
+import 'full_timetable_screen.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -12,7 +14,6 @@ import '../utils/attendance_calculator.dart';
 import '../utils/error_formatter.dart';
 import '../theme/app_theme.dart';
 import '../utils/vtop_helpers.dart';
-import '../widgets/motion/nexus_motion.dart';
 import '../widgets/shadcn/shadcn_ui.dart';
 
 class TimetableScreen extends ConsumerStatefulWidget {
@@ -112,8 +113,8 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
   Map<String, dynamic> _resolveTimetableData(
     AsyncValue<Map<String, dynamic>> timetableAsync,
   ) {
-    if (timetableAsync.hasValue && timetableAsync.value!.isNotEmpty) {
-      return timetableAsync.value!;
+    if (timetableAsync.valueOrNull?.isNotEmpty ?? false) {
+      return timetableAsync.valueOrNull!;
     }
     final mem = StorageService.getMemoryCache('timetable');
     if (mem is Map && mem.isNotEmpty) {
@@ -169,6 +170,19 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                     ),
                   ),
                   Tooltip(
+                    message: 'Share my week',
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => FullTimetableScreen(timetable: timetableData))),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(color: p.soft, shape: BoxShape.circle),
+                        child: Icon(Icons.ios_share_rounded, size: 20, color: p.ink),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Tooltip(
                     message: 'Refresh timetable',
                     child: GestureDetector(
                       onTap: timetableAsync.isLoading ? null : _refreshTimetable,
@@ -214,7 +228,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
                   ? _buildPages(timetableData)
                   : timetableAsync.when(
                       data: _buildPages,
-                      loading: () => const NexusLoadingState(title: 'Loading timetable...'),
+                      loading: () => const SkeletonList(label: 'Loading timetable'),
                       error: (err, _) => _buildErrorView(err.toString()),
                     ),
             ),
@@ -283,7 +297,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
       final isLive = isToday && timed && nowMin >= start && nowMin <= end;
       final isPast = isToday && timed && nowMin > end;
       children.add(
-        AnimeStaggerItem(
+        _Arrive(
           index: i++,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -517,18 +531,7 @@ class _TimetableScreenState extends ConsumerState<TimetableScreen> {
 }
 
 /// Day selector: sliding thumb that follows the page swipe.
-const _subjectPalette = [
-  Color(0xFF6C7CFF), Color(0xFF14B8A6), Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF22C55E),
-  Color(0xFF8B5CF6), Color(0xFFEAB308), Color(0xFF06B6D4), Color(0xFFF43F5E), Color(0xFF84CC16),
-];
 
-Color _subjectColor(String code) {
-  var h = 0;
-  for (final u in code.codeUnits) {
-    h = (h * 31 + u) & 0x7fffffff;
-  }
-  return _subjectPalette[h % _subjectPalette.length];
-}
 
 /// Seven day pills; the selected one glows as a capsule that slides with the pager.
 class _WeekStrip extends StatelessWidget {
@@ -573,12 +576,7 @@ class _WeekStrip extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(24),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [capsule, Color.lerp(capsule, const Color(0xFFFF6FA8), 0.5)!],
-                    ),
-                    boxShadow: [BoxShadow(color: capsule.withValues(alpha: 0.4), blurRadius: 14, offset: const Offset(0, 6))],
+                    color: capsule,
                   ),
                 ),
               ),
@@ -712,7 +710,7 @@ class _ClassCard extends StatelessWidget {
     final venue = (item['venue'] ?? item['room_no'] ?? 'TBA').toString();
     final slot = VtopHelpers.cleanSlot(item['slot']?.toString());
     final isLab = VtopHelpers.isLabCourse(courseType: type, courseSlot: slot);
-    final color = _subjectColor(code.isEmpty ? name : code);
+    final color = Theme.of(context).colorScheme.primary;
     final timed = startMin < (1 << 29);
     final duration = timed ? endMin - startMin : 0;
 
@@ -722,13 +720,13 @@ class _ClassCard extends StatelessWidget {
     Widget chip(IconData icon, String text) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           decoration: BoxDecoration(
-            color: isLive ? Colors.white.withValues(alpha: 0.2) : color.withValues(alpha: 0.16),
+            color: isLive ? Colors.white.withValues(alpha: 0.2) : p.soft,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 12, color: isLive ? Colors.white : color),
+              Icon(icon, size: 12, color: isLive ? Colors.white : p.inkMuted),
               const SizedBox(width: 4),
               Text(text, style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w800, color: isLive ? Colors.white : p.ink)),
             ],
@@ -757,13 +755,9 @@ class _ClassCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(26),
-          gradient: isLive
-              ? LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [color, Color.lerp(color, const Color(0xFF1A1033), 0.6)!])
-              : null,
-          color: isLive ? null : color.withValues(alpha: p.isDark ? 0.14 : 0.11),
-          border: isLive ? null : Border.all(color: color.withValues(alpha: 0.28)),
-          boxShadow: isLive ? [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 20, offset: const Offset(0, 8))] : null,
+          borderRadius: BorderRadius.circular(20),
+          color: isLive ? Color.lerp(color, const Color(0xFF1A1033), 0.45) : p.surface,
+          border: isLive ? null : Border.all(color: p.line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -771,13 +765,19 @@ class _ClassCard extends StatelessWidget {
             if (isLive)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text('HAPPENING NOW  ·  ${endMin - nowMin} min left',
-                    style: GoogleFonts.dmSans(fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 1, color: Colors.white)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const _Beat(),
+                  const SizedBox(width: 7),
+                  Text('HAPPENING NOW  ·  ${endMin - nowMin} min left',
+                      style: GoogleFonts.dmSans(fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: 1, color: Colors.white)),
+                ]),
               ),
+            if (!isLive)
+              Container(width: 24, height: 3, margin: const EdgeInsets.only(bottom: 8), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2))),
             Text(name,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.bricolageGrotesque(fontSize: 17.5, fontWeight: FontWeight.w800, color: fg, height: 1.12, letterSpacing: -0.2)),
+                style: GoogleFonts.bricolageGrotesque(fontSize: 16, fontWeight: FontWeight.w700, color: fg, height: 1.2)),
             const SizedBox(height: 4),
             Text([code, if (faculty.isNotEmpty) faculty].join('  ·  '),
                 maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 12, color: sub, fontWeight: FontWeight.w600)),
@@ -819,4 +819,83 @@ class _ClassCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A card flies in from the right and settles with a little bounce, each after the last.
+class _Arrive extends StatefulWidget {
+  final int index;
+  final Widget child;
+  const _Arrive({required this.index, required this.child});
+
+  @override
+  State<_Arrive> createState() => _ArriveState();
+}
+
+class _ArriveState extends State<_Arrive> with SingleTickerProviderStateMixin {
+  late final int _wait = (widget.index.clamp(0, 7)) * 70;
+  late final _c = AnimationController(vsync: this, duration: Duration(milliseconds: 520 + _wait))..forward();
+  late final _t = CurvedAnimation(parent: _c, curve: Interval(_wait / (520 + _wait), 1, curve: Curves.easeOutBack));
+
+  @override
+  void dispose() {
+    _t.dispose();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.of(context).disableAnimations) return widget.child;
+    return AnimatedBuilder(
+      animation: _t,
+      child: widget.child,
+      builder: (_, child) {
+        final v = _t.value;
+        return Opacity(
+          opacity: v.clamp(0.0, 1.0),
+          child: Transform.translate(
+            offset: Offset((1 - v) * 70, 0),
+            child: Transform.scale(scale: 0.92 + 0.08 * v, alignment: Alignment.centerRight, child: child),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The dot beside "happening now": a ring that spreads and fades, a few times.
+class _Beat extends StatefulWidget {
+  const _Beat();
+
+  @override
+  State<_Beat> createState() => _BeatState();
+}
+
+class _BeatState extends State<_Beat> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300))..repeat(count: 6);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 12,
+        height: 12,
+        child: AnimatedBuilder(
+          animation: _c,
+          builder: (_, _) => Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
+            Transform.scale(
+              scale: 0.6 + _c.value * 1.4,
+              child: DecoratedBox(
+                decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.5 * (1 - _c.value))),
+                child: const SizedBox(width: 12, height: 12),
+              ),
+            ),
+            const DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white), child: SizedBox(width: 6, height: 6)),
+          ]),
+        ),
+      );
 }

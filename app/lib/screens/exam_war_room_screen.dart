@@ -121,9 +121,9 @@ class _ExamWarRoomScreenState extends ConsumerState<ExamWarRoomScreen> {
             child: Stack(children: [
               Positioned.fill(
                 child: NebulaBackground(
-                  c1: const Color(0xFFD02A3A),
+                  c1: const Color(0xFFAF4B55),
                   c2: const Color(0xFF1C0710),
-                  c3: const Color(0xFFFF8A65),
+                  c3: const Color(0xFFCB9686),
                   energy: next == null ? 0.3 : (1 - ((daysToNext ?? 30) / 30).clamp(0.0, 1.0)) * 0.7 + 0.25,
                 ),
               ),

@@ -50,13 +50,13 @@ void main() {
     expect(await WidgetCharacter.mode(), WidgetCharacter.custom);
   });
 
-  test('deleting the last picture removes it from the phone and returns to Naruto', () async {
+  test('deleting the last picture removes it from the phone and returns to no picture', () async {
     await WidgetCharacter.saveCustom(picture(50));
     final only = (await WidgetCharacter.library()).single;
     await WidgetCharacter.deleteFromLibrary(only);
     expect(await WidgetCharacter.library(), isEmpty);
     expect(await (await WidgetCharacter.customFile()).exists(), isFalse);
-    expect(await WidgetCharacter.mode(), WidgetCharacter.naruto);
+    expect(await WidgetCharacter.mode(), WidgetCharacter.none);
   });
 
   test('deleting a picture that is not in use keeps the current one', () async {
@@ -77,6 +77,6 @@ void main() {
     await WidgetCharacter.removeAllPictures();
     expect(await WidgetCharacter.library(), isEmpty);
     expect(await (await WidgetCharacter.customFile()).exists(), isFalse);
-    expect(await WidgetCharacter.mode(), WidgetCharacter.naruto);
+    expect(await WidgetCharacter.mode(), WidgetCharacter.none);
   });
 }

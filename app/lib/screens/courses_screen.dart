@@ -762,7 +762,7 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
     }
 
     const tints = [
-      Color(0xFF6C7CFF), Color(0xFF14B8A6), Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFF22C55E), Color(0xFF8B5CF6),
+      Color(0xFF868DCB), Color(0xFF3D8F86), Color(0xFFB38D4D), Color(0xFFC2729A), Color(0xFF45A267), Color(0xFF9B86CB),
     ];
 
     return Column(
@@ -789,7 +789,7 @@ class _CoursesScreenState extends ConsumerState<CoursesScreen> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: _surface,
-                  borderRadius: BorderRadius.circular(26),
+                  borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: _line),
                 ),
                 child: Row(
@@ -1516,7 +1516,7 @@ class _CourseLecturesScreenState extends ConsumerState<CourseLecturesScreen> {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: _surface,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _line),
       ),
       child: Column(

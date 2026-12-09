@@ -1,3 +1,7 @@
+import '../widgets/mark_target.dart';
+import '../widgets/count_up.dart';
+import '../utils/planning.dart';
+import '../widgets/skeleton.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../widgets/nexus_app_bar.dart';
@@ -222,7 +226,7 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
                   ? _buildMarksBody(marksList)
                   : marksAsync.when(
                       data: _buildMarksBody,
-                      loading: () => const NexusLoadingState(title: 'Loading marks...'),
+                      loading: () => const SkeletonList(label: 'Loading marks'),
                       error: (err, _) => _buildErrorView(err.toString()),
                     ),
             ),
@@ -306,9 +310,6 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
   String _w(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(1);
 
-  Color _tone(AppPalette p, double ratio) =>
-      ratio >= 0.75 ? p.green : (ratio >= 0.5 ? p.blue : p.orange);
-
   /// Score tile + one bar per assessment; tap to open each assessment's numbers.
   Widget _buildCourseCard(Map<String, dynamic> course) {
     final p = AppPalette.of(context);
@@ -323,23 +324,15 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
     final details = (course['details'] as List<dynamic>?) ?? const [];
     final t = _totals(course);
     final ratio = t.max > 0 ? (t.earned / t.max).clamp(0.0, 1.0) : 0.0;
-    final tone = _tone(p, ratio);
+    final accent = Theme.of(context).colorScheme.primary;
     final key = '$code-$title';
     final open = _expanded.contains(key);
-
-    // One mini bar per assessment, height = how well it went.
-    final bars = <double>[];
-    for (final raw in details.whereType<Map>()) {
-      final sc = double.tryParse((raw['scored_mark'] ?? raw['scored'] ?? '').toString());
-      final mx = double.tryParse((raw['max_mark'] ?? raw['max_marks'] ?? '').toString());
-      if (sc != null && mx != null && mx > 0) bars.add((sc / mx).clamp(0.0, 1.0));
-    }
 
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: p.line),
       ),
       child: Column(
@@ -367,10 +360,9 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.bricolageGrotesque(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                                height: 1.12,
-                                letterSpacing: -0.3,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                height: 1.2,
                                 color: p.ink,
                               ),
                             ),
@@ -392,23 +384,19 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: tone.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: Column(
-                          children: [
-                            Text(
-                              t.max > 0 ? _w(t.earned) : '—',
-                              style: GoogleFonts.bricolageGrotesque(fontSize: 24, fontWeight: FontWeight.w800, height: 1, color: tone),
-                            ),
-                            if (t.max > 0)
-                              Text('of ${_w(t.max)}',
-                                  style: GoogleFonts.dmSans(fontSize: 10.5, fontWeight: FontWeight.w700, color: p.inkMuted)),
-                          ],
-                        ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          t.max > 0
+                              ? CountUp(
+                                  value: t.earned,
+                                  format: (v) => v == t.earned ? _w(t.earned) : _w((v * 10).round() / 10),
+                                  style: GoogleFonts.bricolageGrotesque(fontSize: 22, fontWeight: FontWeight.w800, height: 1, color: p.ink),
+                                )
+                              : Text('—', style: GoogleFonts.bricolageGrotesque(fontSize: 22, fontWeight: FontWeight.w800, height: 1, color: p.ink)),
+                          if (t.max > 0)
+                            Text('of ${_w(t.max)}', style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w600, color: p.inkMuted)),
+                        ],
                       ),
                     ],
                   ),
@@ -416,28 +404,15 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      if (bars.isNotEmpty)
-                        SizedBox(
-                          height: 34,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              for (final b in bars.take(14))
-                                Container(
-                                  width: 9,
-                                  height: 6 + 28 * b,
-                                  margin: const EdgeInsets.only(right: 4),
-                                  decoration: BoxDecoration(
-                                    color: _tone(p, b),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        )
-                      else
-                        Text('No scores yet', style: GoogleFonts.dmSans(fontSize: 12, color: p.inkMuted)),
-                      const Spacer(),
+                      Expanded(
+                        child: t.max > 0
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(3),
+                                child: LinearProgressIndicator(value: ratio, minHeight: 5, backgroundColor: p.line, valueColor: AlwaysStoppedAnimation(accent)),
+                              )
+                            : Text('No scores yet', style: GoogleFonts.dmSans(fontSize: 12, color: p.inkMuted)),
+                      ),
+                      const SizedBox(width: 12),
                       if (hasGrade)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -465,7 +440,10 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
                       color: p.soft,
                       border: Border(top: BorderSide(color: p.line)),
                     ),
-                    child: _buildTable(details, t),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [_buildTable(details, t), if (details.isNotEmpty) MarkTargetPanel(target: MarkTarget.from(details))],
+                    ),
                   )
                 : const SizedBox(width: double.infinity),
           ),
@@ -508,9 +486,9 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(color: _tone(p, r).withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
+                    decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(8)),
                     child: Text('+${_w(wm)}',
-                        style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w800, color: _tone(p, r))),
+                        style: GoogleFonts.dmSans(fontSize: 11.5, fontWeight: FontWeight.w800, color: p.inkMuted)),
                   ),
                 ],
               ],
@@ -524,9 +502,9 @@ class _MarksScreenState extends ConsumerState<MarksScreen>
                 curve: Curves.easeOutCubic,
                 builder: (_, v, _) => LinearProgressIndicator(
                   value: v,
-                  minHeight: 7,
+                  minHeight: 4,
                   backgroundColor: p.line,
-                  valueColor: AlwaysStoppedAnimation(_tone(p, r)),
+                  valueColor: AlwaysStoppedAnimation(Theme.of(context).colorScheme.primary),
                 ),
               ),
             ),
@@ -727,7 +705,7 @@ class _MarkDetailPageState extends ConsumerState<MarkDetailPage> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

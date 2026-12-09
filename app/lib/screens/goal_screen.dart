@@ -430,7 +430,7 @@ class _GoalScreenState extends ConsumerState<GoalScreen> {
   Color _gradeColor(AppPalette p, String g) => switch (g) {
         'S' => p.green,
         'A' => p.blue,
-        'B' => const Color(0xFF8B5CF6),
+        'B' => const Color(0xFF9B86CB),
         'C' => p.orange,
         _ => p.red,
       };

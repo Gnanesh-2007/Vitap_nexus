@@ -1,3 +1,8 @@
+import 'attendance_planner_screen.dart';
+import '../utils/attendance_calculator.dart';
+import '../widgets/attendance_summary.dart';
+import '../widgets/grow_route.dart';
+import '../widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import '../widgets/day_wise_view.dart';
 import '../widgets/nexus_segmented.dart';
@@ -10,7 +15,6 @@ import '../providers/vtop_providers.dart';
 import '../services/api_client.dart';
 import '../services/storage_service.dart';
 import '../theme/app_theme.dart';
-import '../utils/attendance_calculator.dart';
 import '../utils/error_formatter.dart';
 import '../utils/vtop_helpers.dart';
 import '../widgets/shadcn/shadcn_ui.dart';
@@ -93,14 +97,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
     super.dispose();
   }
 
-  Map<String, dynamic> _calculateBunkStats(int attended, int total, {double? target}) {
-    return AttendanceCalculator.calculateBunkStats(
-      attended,
-      total,
-      target: target ?? _targetThreshold,
-    );
-  }
-
   Color _getStatusColor(double percentage) {
     if (percentage >= 85) return _green;
     if (percentage >= 75) return _blue;
@@ -112,23 +108,15 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
     return StorageService.formatLastSynced(dt);
   }
 
-  void _showCalculatorSheet(
-    BuildContext context, {
-    int initialAttended = 0,
-    int initialTotal = 0,
-    String? courseName,
-  }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => _AttendanceCalculatorModal(
-        initialAttended: initialAttended,
-        initialTotal: initialTotal,
-        courseName: courseName,
-      ),
+  Map<String, dynamic> _calculateBunkStats(int attended, int total, {double? target}) {
+    return AttendanceCalculator.calculateBunkStats(
+      attended,
+      total,
+      target: target ?? _targetThreshold,
     );
   }
+
+  void _openPlanner() => Navigator.of(context).push(growRoute<void>(const AttendancePlannerScreen()));
 
   void _showAttendanceDetailModal(BuildContext context, Map<String, dynamic> course, {int initialTabIndex = 0}) {
     showModalBottomSheet(
@@ -138,15 +126,6 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
       builder: (ctx) => _AttendanceDetailModal(
         course: course,
         initialTabIndex: initialTabIndex,
-        onOpenCalculator: (attended, total, name) {
-          Navigator.of(ctx).pop();
-          _showCalculatorSheet(
-            context,
-            initialAttended: attended,
-            initialTotal: total,
-            courseName: name,
-          );
-        },
       ),
     );
   }
@@ -183,8 +162,8 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
     _syncTabs(hasCapstone);
 
     List<dynamic>? list;
-    if (attendanceAsync.hasValue && attendanceAsync.value!.isNotEmpty) {
-      list = attendanceAsync.value!;
+    if (attendanceAsync.valueOrNull?.isNotEmpty ?? false) {
+      list = attendanceAsync.valueOrNull!;
     } else if (StorageService.getMemoryCache('attendance') is List &&
         (StorageService.getMemoryCache('attendance') as List).isNotEmpty) {
       list = List<dynamic>.from(StorageService.getMemoryCache('attendance'));
@@ -215,29 +194,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
     );
   }
 
-  ({double pct, int attended, int total, int safe, int risky}) _overall(List<dynamic> list) {
-    var a = 0, t = 0, safe = 0, risky = 0;
-    for (final r in list) {
-      if (r is! Map) continue;
-      final at = int.tryParse(r['attended_classes']?.toString() ?? '') ?? 0;
-      final tt = int.tryParse(r['total_classes']?.toString() ?? '') ?? 0;
-      if (tt <= 0) continue;
-      a += at;
-      t += tt;
-      if (at * 100 / tt >= _targetThreshold) {
-        safe++;
-      } else {
-        risky++;
-      }
-    }
-    return (pct: t == 0 ? 0 : a * 100 / t, attended: a, total: t, safe: safe, risky: risky);
-  }
-
   Widget _buildHeaderBlock(List<dynamic>? list, DateTime? synced, bool loading) {
-    final o = list == null ? null : _overall(list);
-    final rawTone = o == null ? _muted : _getStatusColor(o.pct);
-    final hsl = HSLColor.fromColor(rawTone);
-    final tone = hsl.withLightness(hsl.lightness.clamp(0.0, 0.40)).toColor();
     Widget iconBtn(IconData i, String tip, VoidCallback? onTap) => Tooltip(
           message: tip,
           child: GestureDetector(
@@ -270,91 +227,20 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
                   ],
                 ),
               ),
-              iconBtn(Icons.calculate_rounded, 'Attendance calculator', () => _showCalculatorSheet(context)),
+              Builder(builder: (b) => iconBtn(Icons.luggage_rounded, 'Leave planner', () {
+                growFrom(b);
+                _openPlanner();
+              })),
               const SizedBox(width: 8),
               iconBtn(Icons.refresh_rounded, 'Refresh', loading ? null : _onRefresh),
             ],
           ),
-          if (o != null && o.total > 0) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [tone.withValues(alpha: 0.95), Color.lerp(tone, const Color(0xFF14102E), 0.72)!],
-                ),
-              ),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 74,
-                    height: 74,
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: (o.pct / 100).clamp(0, 1)),
-                      duration: const Duration(milliseconds: 1100),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, v, _) => Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          SizedBox.expand(
-                            child: CircularProgressIndicator(
-                              value: v,
-                              strokeWidth: 8,
-                              strokeCap: StrokeCap.round,
-                              backgroundColor: Colors.white.withValues(alpha: 0.22),
-                              valueColor: const AlwaysStoppedAnimation(Colors.white),
-                            ),
-                          ),
-                          Text('${(v * 100).round()}%',
-                              style: GoogleFonts.bricolageGrotesque(fontSize: 19, fontWeight: FontWeight.w800, color: Colors.white)),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('OVERALL',
-                            style: GoogleFonts.dmSans(fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: Colors.white70)),
-                        const SizedBox(height: 2),
-                        Text('${o.attended} of ${o.total} classes',
-                            style: GoogleFonts.bricolageGrotesque(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white)),
-                        const SizedBox(height: 6),
-                        Wrap(
-                          spacing: 6,
-                          children: [
-                            _miniPill('${o.safe} safe', Icons.check_rounded),
-                            if (o.risky > 0) _miniPill('${o.risky} need care', Icons.priority_high_rounded),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
           const SizedBox(height: 12),
           _buildSegments(),
         ],
       ),
     );
   }
-
-  Widget _miniPill(String text, IconData icon) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(12)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon, size: 12, color: Colors.white),
-          const SizedBox(width: 4),
-          Text(text, style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
-        ]),
-      );
 
   Widget _buildSegments() {
     final c = _tabController!;
@@ -755,7 +641,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: _surface,
-              borderRadius: BorderRadius.circular(26),
+              borderRadius: BorderRadius.circular(20),
               border: Border.all(color: _line),
             ),
             child: Row(
@@ -836,10 +722,7 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
   }
 
   Widget _buildLoadingView() {
-    return const NexusLoadingState(
-      title: 'Loading attendance records...',
-      subtitle: 'Fetching subject attendance from VTOP',
-    );
+    return const SkeletonList(label: 'Loading attendance');
   }
 
   Widget _buildErrorView(String error) {
@@ -890,12 +773,10 @@ class _AttendanceScreenState extends ConsumerState<AttendanceScreen>
 class _AttendanceDetailModal extends ConsumerStatefulWidget {
   final Map<String, dynamic> course;
   final int initialTabIndex;
-  final void Function(int attended, int total, String courseName) onOpenCalculator;
 
   const _AttendanceDetailModal({
     required this.course,
     this.initialTabIndex = 0,
-    required this.onOpenCalculator,
   });
 
   @override
@@ -916,7 +797,6 @@ class _AttendanceDetailModalState extends ConsumerState<_AttendanceDetailModal>
   Color get _navy => _palette.navy;
   Color get _orange => _palette.orange;
   Color get _green => _palette.green;
-  Color get _red => _palette.red;
   Color get _soft => _palette.soft;
 
   @override
@@ -1195,169 +1075,14 @@ class _AttendanceDetailModalState extends ConsumerState<_AttendanceDetailModal>
   Widget _buildSummaryTab() {
     final attended = int.tryParse(widget.course['attended_classes']?.toString() ?? '0') ?? 0;
     final total = int.tryParse(widget.course['total_classes']?.toString() ?? '0') ?? 0;
-    final rawPercentageStr =
-        widget.course['attendance_percentage']?.toString().replaceAll('%', '').trim() ?? '0';
-    final percentage = double.tryParse(rawPercentageStr) ??
-        (total > 0 ? (attended / total) * 100 : 0.0);
-    final debarStatus = (widget.course['debar_status'] ?? '-').toString();
-    final isEligible = !debarStatus.toLowerCase().contains('debar') && percentage >= 75;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-      children: [
-        Row(
-          children: [
-            Expanded(
-              flex: 4,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
-                decoration: BoxDecoration(
-                  color: isEligible
-                      ? _green.withValues(alpha: 0.12)
-                      : _red.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: isEligible ? _green.withValues(alpha: 0.35) : _red.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      isEligible ? Icons.verified_rounded : Icons.warning_rounded,
-                      color: isEligible ? _green : _red,
-                      size: 30,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${percentage.toStringAsFixed(1)}%',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        color: isEligible ? _green : _red,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      isEligible ? 'ELIGIBLE' : 'DEBARRED',
-                      style: GoogleFonts.bricolageGrotesque(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        color: isEligible ? _green : _red,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 6,
-              child: Column(
-                children: [
-                  _buildMetricRow('Overall Attendance', '${percentage.toStringAsFixed(1)}%', _green),
-                  const SizedBox(height: 8),
-                  _buildMetricRow('Recent Attendance', '${percentage.toStringAsFixed(1)}%', _green),
-                  const SizedBox(height: 8),
-                  _buildMetricRow('Attended Classes', '$attended / $total', _ink),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'COURSE SPECIFICATIONS',
-          style: GoogleFonts.bricolageGrotesque(
-            fontSize: 9.5,
-            fontWeight: FontWeight.w800,
-            color: _muted,
-            letterSpacing: 1.2,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: _soft,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _line),
-          ),
-          child: Column(
-            children: [
-              _buildSpecRow('Course Name', widget.course['course_name'] ?? widget.course['course_title'] ?? '-'),
-              const Divider(height: 18),
-              _buildSpecRow('Course Code', widget.course['course_code'] ?? '-'),
-              const Divider(height: 18),
-              _buildSpecRow('Course Slot', widget.course['course_slot'] ?? '-'),
-              const Divider(height: 18),
-              _buildSpecRow('Faculty', widget.course['faculty'] ?? '-'),
-              const Divider(height: 18),
-              _buildSpecRow('Course Type', widget.course['course_type'] ?? '-'),
-              const Divider(height: 18),
-              _buildSpecRow('Debar Status', debarStatus),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-        SizedBox(
-          width: double.infinity,
-          height: 48,
-          child: ElevatedButton.icon(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _navy,
-              foregroundColor: _palette.isDark ? const Color(0xFF0F172A) : Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            icon: const Icon(Icons.calculate_rounded, size: 20),
-            label: Text(
-              'Open Bunk & Attendance Calculator',
-              style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold),
-            ),
-            onPressed: () => widget.onOpenCalculator(
-              attended,
-              total,
-              (widget.course['course_name'] ?? widget.course['course_title'] ?? 'Course').toString(),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMetricRow(String label, String value, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: _soft,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: _line),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: GoogleFonts.dmSans(fontSize: 11.5, color: _inkSoft, fontWeight: FontWeight.w600)),
-          Text(value, style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w800, color: color)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSpecRow(String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(label, style: GoogleFonts.dmSans(fontSize: 12, color: _muted, fontWeight: FontWeight.w500)),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w700, color: _ink),
-          ),
-        ),
-      ],
+    final raw = widget.course['attendance_percentage']?.toString().replaceAll('%', '').trim() ?? '';
+    final percentage = double.tryParse(raw) ?? (total > 0 ? (attended / total) * 100 : 0.0);
+    String v(String key) => (widget.course[key] ?? '-').toString();
+    return AttendanceSummary(
+      attended: attended,
+      total: total,
+      percentage: percentage,
+      details: [('Faculty', v('faculty')), ('Slot', v('course_slot')), ('Type', v('course_type')), ('Debar status', v('debar_status'))],
     );
   }
 
@@ -1382,10 +1107,7 @@ class _AttendanceDetailModalState extends ConsumerState<_AttendanceDetailModal>
       future: _dayWiseFuture,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const NexusLoadingState(
-            title: 'Loading attendance sessions...',
-            subtitle: 'Fetching day-wise log from VTOP',
-          );
+          return const SkeletonList(label: 'Loading attendance');
         }
 
         if (snapshot.hasError) {
@@ -1469,214 +1191,3 @@ class _AttendanceDetailModalState extends ConsumerState<_AttendanceDetailModal>
 // ============================================================
 // ATTENDANCE BUNK & CALCULATOR MODAL
 // ============================================================
-
-class _AttendanceCalculatorModal extends StatefulWidget {
-  final int initialAttended;
-  final int initialTotal;
-  final String? courseName;
-
-  const _AttendanceCalculatorModal({
-    this.initialAttended = 0,
-    this.initialTotal = 0,
-    this.courseName,
-  });
-
-  @override
-  State<_AttendanceCalculatorModal> createState() => _AttendanceCalculatorModalState();
-}
-
-class _AttendanceCalculatorModalState extends State<_AttendanceCalculatorModal> {
-  late TextEditingController _attendedController;
-  late TextEditingController _totalController;
-  double _targetPercentage = 75.0;
-
-  AppPalette get _palette => AppPalette.of(context);
-  Color get _surface => _palette.surface;
-  Color get _ink => _palette.ink;
-  Color get _inkSoft => _palette.inkSoft;
-  Color get _muted => _palette.inkMuted;
-  Color get _line => _palette.line;
-  Color get _navy => _palette.navy;
-  Color get _orange => _palette.orange;
-  Color get _green => _palette.green;
-  Color get _soft => _palette.soft;
-
-  @override
-  void initState() {
-    super.initState();
-    _attendedController = TextEditingController(text: widget.initialAttended.toString());
-    _totalController = TextEditingController(text: widget.initialTotal.toString());
-  }
-
-  @override
-  void dispose() {
-    _attendedController.dispose();
-    _totalController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final attended = int.tryParse(_attendedController.text) ?? 0;
-    final total = int.tryParse(_totalController.text) ?? 0;
-    final currentPercentage = total > 0 ? (attended / total) * 100 : 0.0;
-    final stats = AttendanceCalculator.calculateBunkStats(attended, total, target: _targetPercentage);
-
-    return Container(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
-        left: 20,
-        right: 20,
-        top: 14,
-      ),
-      decoration: BoxDecoration(
-        color: _surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(36)),
-        border: Border(top: BorderSide(color: _line, width: 1)),
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: _line,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'ATTENDANCE CALCULATOR',
-                      style: GoogleFonts.bricolageGrotesque(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        color: _orange,
-                        letterSpacing: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      widget.courseName ?? 'Bunk & Target Planner',
-                      style: GoogleFonts.dmSans(fontSize: 18, fontWeight: FontWeight.bold, color: _ink),
-                    ),
-                  ],
-                ),
-                IconButton(
-                  icon: Icon(Icons.close_rounded, color: _inkSoft),
-                  onPressed: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: (stats['canBunk'] as bool) ? _green.withValues(alpha: 0.12) : _orange.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: (stats['canBunk'] as bool) ? _green.withValues(alpha: 0.3) : _orange.withValues(alpha: 0.3),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    (stats['canBunk'] as bool) ? Icons.celebration_rounded : Icons.schedule_rounded,
-                    color: (stats['canBunk'] as bool) ? _green : _orange,
-                    size: 32,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          (stats['canBunk'] as bool)
-                              ? 'You can miss ${stats['count']} more class${(stats['count'] as int) == 1 ? '' : 'es'}'
-                              : 'Need to attend ${stats['count']} more class${(stats['count'] as int) == 1 ? '' : 'es'}',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.bold,
-                            color: (stats['canBunk'] as bool) ? _green : _orange,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Current: ${currentPercentage.toStringAsFixed(1)}% • Target: ${_targetPercentage.toInt()}%',
-                          style: GoogleFonts.dmSans(fontSize: 12, color: _inkSoft, fontWeight: FontWeight.w500),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _attendedController,
-                    keyboardType: TextInputType.number,
-                    style: GoogleFonts.dmSans(color: _ink, fontWeight: FontWeight.bold),
-                    decoration: InputDecoration(
-                      labelText: 'Classes Attended',
-                      labelStyle: GoogleFonts.dmSans(color: _muted),
-                      fillColor: _soft,
-                      filled: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _line)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _line)),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: TextField(
-                    controller: _totalController,
-                    keyboardType: TextInputType.number,
-                    style: GoogleFonts.dmSans(color: _ink, fontWeight: FontWeight.bold),
-                    decoration: InputDecoration(
-                      labelText: 'Total Classes',
-                      labelStyle: GoogleFonts.dmSans(color: _muted),
-                      fillColor: _soft,
-                      filled: true,
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _line)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: _line)),
-                    ),
-                    onChanged: (_) => setState(() {}),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'TARGET PERCENTAGE: ${_targetPercentage.toInt()}%',
-              style: GoogleFonts.bricolageGrotesque(fontSize: 9.5, fontWeight: FontWeight.w800, color: _muted, letterSpacing: 1.2),
-            ),
-            Slider(
-              value: _targetPercentage,
-              min: 50,
-              max: 95,
-              divisions: 9,
-              activeColor: _navy,
-              inactiveColor: _line,
-              label: '${_targetPercentage.toInt()}%',
-              onChanged: (val) => setState(() => _targetPercentage = val),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}

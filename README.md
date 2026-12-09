@@ -1,8 +1,4 @@
 <p align="center">
-  <img src="docs/banner-v2.png" alt="VITAP Nexus" width="100%">
-</p>
-
-<p align="center">
   <a href="https://github.com/Gnanesh-2007/Vitap_nexus/releases/latest"><img src="https://img.shields.io/github/v/release/Gnanesh-2007/Vitap_nexus?label=release&color=3DDC84" alt="Latest release"></a>
   <a href="https://flutter.dev"><img src="https://img.shields.io/badge/Flutter-Dart_3-02569B?logo=flutter&logoColor=white" alt="Flutter"></a>
   <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/Rust-on--device_engine-DEA584?logo=rust&logoColor=white" alt="Rust"></a>
@@ -22,7 +18,7 @@ An offline-first Android client for **VTOP**, the VIT-AP University student port
 
 ## Contents
 
-[Install](#install) · [Highlights](#highlights) · [Screenshots](#screenshots) · [Widgets](#home-screen-widgets) · [Features](#features) · [Friends mode](#friends-mode-optional) · [Architecture](#architecture) · [Build from source](#build-from-source) · [Privacy and security](#privacy-and-security) · [Roadmap](#roadmap) · [Acknowledgements](#acknowledgements) · [License](#license)
+[Install](#install) · [Highlights](#highlights) · [Widgets](#home-screen-widgets) · [Features](#features) · [Friends mode](#friends-mode-optional) · [Architecture](#architecture) · [Build from source](#build-from-source) · [Privacy and security](#privacy-and-security) · [Roadmap](#roadmap) · [Acknowledgements](#acknowledgements) · [License](#license)
 
 ## Install
 
@@ -44,12 +40,6 @@ The APK targets 64-bit ARM phones, which covers almost every Android phone sold 
 | **Friends (optional)** | Chat with classmates, end-to-end encrypted, and see who is free between classes. Off until you turn it on. |
 | **Private by design** | The password lives in the Android Keystore. Optional app lock with biometrics or a PIN, and a mode that hides CGPA. |
 
-## Screenshots
-
-<p align="center"><img src="docs/app/tour-dark.png" alt="Today, attendance, timetable, marks and exams"></p>
-
-<sub>Rendered from the application code with sample data. No real student records are shown.</sub>
-
 ## Home-screen widgets
 
 Five Android widgets, drawn directly with `Canvas` so they look the same on every launcher. A subject keeps the same colour across all of them.
@@ -62,7 +52,7 @@ Five Android widgets, drawn directly with `Canvas` so they look the same on ever
   </tr>
 </table>
 
-The set also includes a **skip check** widget (the effect of skipping each upcoming class) and a **next class** countdown. Widgets can use a translucent glass style over your wallpaper, and can show a character of your choice.
+The set also includes a **skip check** widget (the effect of skipping each upcoming class) and a **next class** countdown. Widgets can use a translucent glass style over your wallpaper, and can show a picture of your own.
 
 After each sync the app stores a small snapshot of your data. The widgets work out "now" and "next" from the system clock and refresh at every class start and end and at midnight. They never sign in to VTOP themselves, so they show the most recently synced data.
 
@@ -91,7 +81,7 @@ To add one: sign in once and let the app sync, then long-press the home screen, 
 **Personalisation and security**
 - A Settings screen built around a student pass, with switches for theme, pure black, hidden numbers, app lock, PIN, reminders and calm mode.
 - Seven colour themes with light, dark and AMOLED modes, and a command palette for jumping to any screen.
-- Widget characters: a bundled character, your own pictures, or none. Pictures you add can be removed individually or all at once.
+- Widget pictures: your own, or none. Pictures you add can be removed individually or all at once.
 - Biometric unlock with a PIN fallback, and in-app handling of the email OTP that VTOP may ask for.
 
 ## Friends mode (optional)
@@ -206,7 +196,7 @@ If you find a security problem, please contact the maintainer privately rather t
 
 - **[`lib_vtop`](app/rust)**, the Rust engine for VTOP, originates from [Udhay-Adithya/vitap_student_app](https://github.com/Udhay-Adithya/vitap_student_app) by the VIT-AP student community and is licensed under **Apache-2.0** (see [`app/rust/LICENSE`](app/rust/LICENSE)). Nexus builds on that work.
 - The rest of the application, including the interface, navigation, widgets and planning tools, was written for this project.
-- The bundled Naruto character artwork is third-party material and is not covered by this project's MIT licence. Other character packs are not included in this repository. Replace the artwork with your own, or choose "None" under Settings, Your character, before redistributing a modified build.
+- The app ships no character artwork. Any picture on a widget is one you added yourself.
 
 ## License
 

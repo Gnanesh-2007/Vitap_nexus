@@ -584,7 +584,7 @@ class _MentorScreenState extends ConsumerState<MentorScreen> {
           height: 240,
           decoration: BoxDecoration(
             color: _surface,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: _line),
           ),
         ),

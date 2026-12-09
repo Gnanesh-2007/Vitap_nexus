@@ -25,22 +25,6 @@ class Themed(private val inner: WidgetArt, override val tint: Int?, override val
     override fun bitmap(name: String): Bitmap? = inner.bitmap(name)
 }
 
-/** Production loader: PNGs shipped as Android drawables (res/drawable-nodpi). */
-/** [prefix] picks a character pack: "" is the first one, "ds_" and "tr_" are the others. */
-class ResArt(private val ctx: Context, private val prefix: String = "") : WidgetArt {
-    private val cache = HashMap<String, Bitmap?>()
-
-    @Synchronized
-    override fun bitmap(name: String): Bitmap? = cache.getOrPut(name) {
-        val id = ctx.resources.getIdentifier("widget_art_$prefix$name", "drawable", ctx.packageName)
-        if (id == 0) {
-            null
-        } else {
-            BitmapFactory.decodeResource(ctx.resources, id, BitmapFactory.Options().apply { inScaled = false })
-        }
-    }
-}
-
 /** Used when there is nothing to draw (and in tests that do not care about art). */
 object NoArt : WidgetArt {
     override fun bitmap(name: String): Bitmap? = null

@@ -22,9 +22,9 @@ class JourneyImage {
   static const _ink = Color(0xFFF4F6FB);
   static const _soft = Color(0xFFB4BCCF);
   static const _muted = Color(0xFF7D869B);
-  static const _green = Color(0xFF4ADE80);
-  static const _accent = Color(0xFF8FB4FF);
-  static const _amber = Color(0xFFFBBF24);
+  static const _green = Color(0xFF69BF88);
+  static const _accent = Color(0xFF869DCB);
+  static const _amber = Color(0xFFBCA363);
 
   static Future<Uint8List> render(AcademicReport r, {required DateTime now, bool whatIf = false}) async {
     await _warmFonts();
@@ -56,7 +56,7 @@ class JourneyImage {
     );
     c.drawRect(
       rect,
-      Paint()..shader = ui.Gradient.radial(const Offset(-40, height + 40), width * 0.75, [const Color(0xFFB07CFF).withValues(alpha: 0.13), const Color(0x00B07CFF)]),
+      Paint()..shader = ui.Gradient.radial(const Offset(-40, height + 40), width * 0.75, [const Color(0xFFA186CB).withValues(alpha: 0.13), const Color(0x00B07CFF)]),
     );
     final dot = Paint();
     const step = 36.0;

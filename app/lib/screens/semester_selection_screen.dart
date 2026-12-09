@@ -204,10 +204,10 @@ class _YearHeader extends StatelessWidget {
 }
 
 ({IconData icon, Color color}) _look(SemesterKind k) => switch (k) {
-      SemesterKind.fall => (icon: Icons.eco_rounded, color: const Color(0xFFF97316)),
-      SemesterKind.winter => (icon: Icons.ac_unit_rounded, color: const Color(0xFF38BDF8)),
-      SemesterKind.summer => (icon: Icons.wb_sunny_rounded, color: const Color(0xFFFBBF24)),
-      SemesterKind.inter => (icon: Icons.bolt_rounded, color: const Color(0xFFA78BFA)),
+      SemesterKind.fall => (icon: Icons.eco_rounded, color: const Color(0xFFB77F58)),
+      SemesterKind.winter => (icon: Icons.ac_unit_rounded, color: const Color(0xFF6FA8C1)),
+      SemesterKind.summer => (icon: Icons.wb_sunny_rounded, color: const Color(0xFFBCA363)),
+      SemesterKind.inter => (icon: Icons.bolt_rounded, color: const Color(0xFF9786CB)),
       SemesterKind.other => (icon: Icons.event_rounded, color: const Color(0xFF94A3B8)),
     };
 
@@ -294,7 +294,7 @@ class _EnterButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(30),
-          gradient: enabled ? LinearGradient(colors: [base, Color.lerp(base, const Color(0xFFFF4D8D), 0.5)!]) : null,
+          gradient: enabled ? LinearGradient(colors: [base, Color.lerp(base, const Color(0xFFCA829C), 0.5)!]) : null,
           color: enabled ? null : cs.surfaceContainerHigh,
           boxShadow: enabled ? [BoxShadow(color: base.withValues(alpha: 0.4), blurRadius: 18, offset: const Offset(0, 8))] : null,
         ),

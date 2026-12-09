@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
 
 import '../services/widget_character.dart';
 import 'sheet_kit.dart';
@@ -20,10 +19,9 @@ class _CharacterPicker extends StatefulWidget {
 }
 
 class _CharacterPickerState extends State<_CharacterPicker> {
-  String _mode = WidgetCharacter.naruto;
+  String _mode = WidgetCharacter.none;
   File? _custom;
   List<File> _saved = [];
-  List<CharacterPack> _packs = [WidgetCharacter.packs.first];
   String? _active;
   int? _tint;
   int _glass = 0;
@@ -47,7 +45,6 @@ class _CharacterPickerState extends State<_CharacterPicker> {
     final f = await WidgetCharacter.customFile();
     final lib = await WidgetCharacter.library();
     final active = await WidgetCharacter.activeName();
-    final packs = await _availablePacks();
     final t = await WidgetCharacter.tint();
     final g = await WidgetCharacter.glass();
     if (!mounted) return;
@@ -56,7 +53,6 @@ class _CharacterPickerState extends State<_CharacterPicker> {
       _custom = f.existsSync() ? f : null;
       _saved = lib;
       _active = active;
-      _packs = packs;
       _tint = t;
       _glass = g;
     });
@@ -75,19 +71,6 @@ class _CharacterPickerState extends State<_CharacterPicker> {
     if (!mounted) return;
     setState(() => _busy = false);
     nexusToast(context, ok ? 'Widgets updated' : "Couldn't use that image");
-  }
-
-  /// Only characters whose pictures are actually in this build are offered, so a copy of the
-  /// project without the sticker packs simply shows Naruto, your own pictures and None.
-  Future<List<CharacterPack>> _availablePacks() async {
-    final out = <CharacterPack>[];
-    for (final p in WidgetCharacter.packs) {
-      try {
-        await rootBundle.load(p.preview);
-        out.add(p);
-      } catch (_) {}
-    }
-    return out.isEmpty ? [WidgetCharacter.packs.first] : out;
   }
 
   Future<void> _delete(File f) async {
@@ -145,18 +128,16 @@ class _CharacterPickerState extends State<_CharacterPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Widget character',
+        Text('Your picture on widgets',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: cs.onSurface)),
         const SizedBox(height: 4),
-        Text('Pick who shows on your home screen and widgets. Each one changes with your day: focused in class, panicking when you are late, relaxed when you are free.',
+        Text('Show a picture of your choice on Home and your widgets, or keep them clean.',
             style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
         const SizedBox(height: 16),
         Wrap(
           spacing: 10,
           runSpacing: 10,
           children: [
-            for (final p in _packs)
-              tile(p.id, p.label, Image.asset(p.preview, fit: BoxFit.contain, errorBuilder: (_, _, _) => const SizedBox())),
             tile(
               WidgetCharacter.custom,
               'Yours',

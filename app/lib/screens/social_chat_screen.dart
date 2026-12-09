@@ -555,7 +555,7 @@ class _SocialChatScreenState extends State<SocialChatScreen> with WidgetsBinding
                           key: ValueKey(seen),
                           size: 15,
                           semanticLabel: seen ? 'Seen' : 'Sent',
-                          color: seen ? (lightBubble ? const Color(0xFF0B7A45) : const Color(0xFFB9F6CA)) : onMine.withValues(alpha: 0.7),
+                          color: seen ? (lightBubble ? const Color(0xFF37815D) : const Color(0xFF86CB99)) : onMine.withValues(alpha: 0.7),
                         ),
                       ),
                     ],

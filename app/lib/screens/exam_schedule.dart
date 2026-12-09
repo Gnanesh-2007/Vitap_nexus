@@ -1,3 +1,4 @@
+import '../widgets/skeleton.dart';
 import 'package:flutter/material.dart';
 import '../widgets/nexus_segmented.dart';
 import 'package:flutter/services.dart';
@@ -112,15 +113,15 @@ class _ExamScheduleScreenState extends ConsumerState<ExamScheduleScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _buildTopBar(lastSyncedTime, examAsync.isLoading, examAsync.value ?? []),
+            _buildTopBar(lastSyncedTime, examAsync.isLoading, examAsync.valueOrNull ?? []),
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _onRefresh,
                 notificationPredicate: (n) => n.depth <= 1,
                 color: _navy,
                 backgroundColor: _surface,
-                child: (examAsync.hasValue && examAsync.value!.isNotEmpty)
-                    ? _buildContent(examAsync.value!)
+                child: (examAsync.valueOrNull?.isNotEmpty ?? false)
+                    ? _buildContent(examAsync.valueOrNull!)
                     : (StorageService.getMemoryCache('exam_schedule') is List && (StorageService.getMemoryCache('exam_schedule') as List).isNotEmpty)
                         ? _buildContent(List<dynamic>.from(StorageService.getMemoryCache('exam_schedule')))
                         : examAsync.when(
@@ -318,14 +319,14 @@ class _ExamScheduleScreenState extends ConsumerState<ExamScheduleScreen> {
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
                 ),
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 90),
                 children: [
                   if (subjects.isEmpty)
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 20),
                       decoration: BoxDecoration(
                         color: _surface,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(20),
                         border: Border.all(color: _line),
                       ),
                       child: Center(
@@ -389,8 +390,8 @@ class _ExamScheduleScreenState extends ConsumerState<ExamScheduleScreen> {
     final hsl = HSLColor.fromColor(_palette.navy);
     final base = hsl.withLightness(hsl.lightness.clamp(0.0, 0.42)).toColor();
     final urgent = !isCompleted && days != null && days <= 2;
-    final c1 = isCompleted ? _soft : (urgent ? const Color(0xFFE5484D) : base);
-    final c2 = isCompleted ? _soft : (urgent ? const Color(0xFF7A1540) : Color.lerp(base, const Color(0xFF1A0E3A), 0.6)!);
+    final c1 = isCompleted ? _soft : (urgent ? const Color(0xFFC06D6F) : base);
+    final c2 = isCompleted ? _soft : (urgent ? const Color(0xFF813756) : Color.lerp(base, const Color(0xFF1A0E3A), 0.6)!);
     final onTop = isCompleted ? _muted : Colors.white;
 
     Widget detail(IconData icon, String label, String value) => value.isEmpty || value == '-'
@@ -466,7 +467,7 @@ class _ExamScheduleScreenState extends ConsumerState<ExamScheduleScreen> {
                           decoration: BoxDecoration(color: isCompleted ? _line : Colors.white, borderRadius: BorderRadius.circular(16)),
                           child: Text(countdown,
                               style: GoogleFonts.bricolageGrotesque(
-                                  fontSize: 13.5, fontWeight: FontWeight.w800, color: isCompleted ? _muted : (urgent ? const Color(0xFFB4232A) : base))),
+                                  fontSize: 13.5, fontWeight: FontWeight.w800, color: isCompleted ? _muted : (urgent ? const Color(0xFF964145) : base))),
                         ),
                       if (sessionTag.isNotEmpty) ...[
                         const SizedBox(height: 8),
@@ -509,33 +510,8 @@ class _ExamScheduleScreenState extends ConsumerState<ExamScheduleScreen> {
     );
   }
 
-  Widget _buildLoading() {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 32,
-            height: 32,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.5,
-              valueColor: AlwaysStoppedAnimation<Color>(_navy),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Loading exam schedule...',
-            style: GoogleFonts.dmSans(
-              fontSize: 13.5,
-              color: _muted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildLoading() => const SkeletonList(label: 'Loading exams', count: 4);
 
-  // ── Error state ──
   Widget _buildError(Object err) {
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -557,7 +533,7 @@ class _ExamScheduleScreenState extends ConsumerState<ExamScheduleScreen> {
                     ),
                     child: const Icon(
                       Icons.error_outline_rounded,
-                      color: Color(0xFFC84C43),
+                      color: Color(0xFFB65B55),
                       size: 30,
                     ),
                   ),

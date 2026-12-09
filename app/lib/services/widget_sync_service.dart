@@ -85,7 +85,7 @@ class WidgetSyncService {
   static Map<String, dynamic> _build([SharedPreferences? prefs]) {
     return {
       'v': 2,
-      'char': prefs?.getString('widget_character_mode') ?? 'naruto',
+      'char': prefs?.getString('widget_character_mode') ?? 'none',
       'charv': prefs?.getInt('widget_character_v') ?? 0,
       'tint': prefs?.getInt('widget_tint'),
       'glass': prefs?.getInt('widget_glass') ?? 0,

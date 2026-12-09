@@ -4,6 +4,36 @@ use std::collections::HashMap;
 
 use super::super::types::*;
 
+/// Where each column of the course list sits.
+struct CourseColumns {
+    course: usize,
+    class_nbr: usize,
+    slot_venue: usize,
+    faculty: usize,
+}
+
+fn course_columns(document: &Html) -> CourseColumns {
+    let rows = Selector::parse("tr").unwrap();
+    let heads = Selector::parse("th, td").unwrap();
+    for row in document.select(&rows) {
+        let titles: Vec<String> = row
+            .select(&heads)
+            .map(|c| c.text().collect::<Vec<_>>().join(" ").split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase())
+            .collect();
+        let at = |wanted: &dyn Fn(&str) -> bool| titles.iter().position(|t| wanted(t));
+        if let (Some(course), Some(class_nbr), Some(slot_venue), Some(faculty)) = (
+            at(&|t| t == "course"),
+            at(&|t| t.starts_with("class nbr")),
+            at(&|t| t.starts_with("slot")),
+            at(&|t| t.starts_with("faculty")),
+        ) {
+            return CourseColumns { course, class_nbr, slot_venue, faculty };
+        }
+    }
+    // no heading row: the layout VTOP used before the "Select" column
+    CourseColumns { course: 2, class_nbr: 6, slot_venue: 7, faculty: 8 }
+}
+
 pub fn parse_timetable(html: String) -> Timetable {
     parse_timetable_direct(html)
 }
@@ -60,12 +90,14 @@ fn parse_timetable_direct(html: String) -> Timetable {
     let mut day = "".to_string();
 
     // First pass: extract course names, codes and faculty information
-    if let Some(document) = table.next() {
+    // The course list's columns are found by their headings, because VTOP adds and removes
+    // columns (it put a "Select" box in front of them all).
+    let columns = course_columns(&document);
+    if table.next().is_some() {
         for row in document.select(&rows_selector) {
             let cells: Vec<_> = row.select(&Selector::parse("td").unwrap()).collect();
-            if cells.len() > 8 {
-                // Extract Class Nbr from column 6 (index 6)
-                let class_nbr = cells[6]
+            if cells.len() > columns.faculty && cells[columns.course].text().collect::<String>().contains(" - ") {
+                let class_nbr = cells[columns.class_nbr]
                     .text()
                     .collect::<Vec<_>>()
                     .join("")
@@ -73,7 +105,7 @@ fn parse_timetable_direct(html: String) -> Timetable {
                     .replace("\t", "")
                     .replace("\n", "");
 
-                let cname = cells[2]
+                let cname = cells[columns.course]
                     .text()
                     .collect::<Vec<_>>()
                     .join("")
@@ -116,20 +148,11 @@ fn parse_timetable_direct(html: String) -> Timetable {
                         let course_key = format!("{}_{}", code, course_type);
                         course_to_class_nbr.insert(course_key.clone(), class_nbr.clone());
 
-                        // Extract slot and venue information from column 7 (index 7)
-                        if cells.len() > 7 {
-                            let _slot_venue_text = cells[7]
-                                .text()
-                                .collect::<Vec<_>>()
-                                .join("")
-                                .trim()
-                                .replace("\t", "")
-                                .replace("\n", "");
-
-                            // Parse slot and venue from the combined text
-                            // Format is typically "SLOT - VENUE" where they might be in separate <p> tags
-                            let paragraphs: Vec<_> =
-                                cells[7].select(&Selector::parse("p").unwrap()).collect();
+                        {
+                            // "SLOT -" and "VENUE" come as two blocks: <p> or <div>
+                            let paragraphs: Vec<_> = cells[columns.slot_venue]
+                                .select(&Selector::parse("p, div").unwrap())
+                                .collect();
                             if paragraphs.len() >= 2 {
                                 // The slot paragraph can span several indented lines
                                 // (e.g. "L23+L24\n   - "), so collapse all whitespace
@@ -159,14 +182,13 @@ fn parse_timetable_direct(html: String) -> Timetable {
                     }
                 }
 
-                // Extract faculty information from column 8 (index 8)
-                let faculty_info = cells[8]
+                let faculty_info = cells[columns.faculty]
                     .text()
                     .collect::<Vec<_>>()
-                    .join("")
-                    .trim()
-                    .replace("\t", "")
-                    .replace("\n", "");
+                    .join(" ")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
 
                 // Extract faculty name (before the dash and department)
                 if !faculty_info.is_empty() && faculty_info != "Project" && !class_nbr.is_empty() {
@@ -501,3 +523,44 @@ fn parse_timetable_direct(html: String) -> Timetable {
 
     weekly_timetable
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn page(select_column: bool) -> String {
+        let (th, td) = if select_column {
+            ("<th>Select</th>", "<td><input type=\"checkbox\"></td>")
+        } else {
+            ("", "")
+        };
+        let times = |label: &str, a: &str, b: &str| format!("<tr>{label}<td>{a}</td><td>{b}</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td></tr>");
+        format!(
+            "<table><tbody><tr>{th}<th>Sl.No</th><th>Class Group</th><th>Course</th><th>L T P J C</th><th>Category</th>\
+             <th>Course Option</th><th>Class Nbr</th><th>Slot - <br>Venue </th><th>Faculty Details</th><th>Date</th></tr>\
+             <tr>{td}<td>1</td><td>General</td><td><div>CSE1008 - Theory of Computation</div>\n<div> ( Theory Only ) </div></td>\
+             <td>4 0 0 0 4.0</td><td>-</td><td>Regular</td><td>AP1</td><td><div>B2+TB2 - </div>\n<div>G11-CB</div></td>\
+             <td><div>Some Teacher - </div>\n<div>SCOPE</div></td><td>03-Dec</td></tr></tbody></table>\
+             <table><tbody>{}{}{}{}{}</tbody></table>",
+            times("<td>THEORY</td><td>Start</td>", "08:00", "09:00"),
+            times("<td>End</td>", "08:50", "09:50"),
+            times("<td>LAB</td><td>Start</td>", "08:00", "08:50"),
+            times("<td>End</td>", "08:50", "09:40"),
+            times("<td>TUE</td><td>THEORY</td>", "A1", "B2-CSE1008-TH-G11-CB-ALL"),
+        )
+    }
+
+    #[test]
+    fn names_and_faculty_survive_an_added_column() {
+        for select_column in [true, false] {
+            let t = parse_timetable(page(select_column));
+            let c = &t.tuesday[0];
+            assert_eq!(c.course_name, "Theory of Computation", "select column: {select_column}");
+            assert_eq!(c.faculty, "Some Teacher");
+            assert_eq!(c.venue, "G11-CB");
+            assert_eq!(c.slot, "B2+TB2 -");
+            assert_eq!(c.start_time, "09:00");
+        }
+    }
+}
+

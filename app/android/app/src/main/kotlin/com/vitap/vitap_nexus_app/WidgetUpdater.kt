@@ -140,12 +140,7 @@ object WidgetUpdater {
     }
 
     @Volatile
-    private var bundledArt: WidgetArt? = null
-
-    @Volatile
     private var customArt: CustomArt? = null
-
-    private val packArt = HashMap<String, WidgetArt>()
 
     private fun artFor(ctx: Context, snap: Snapshot?): WidgetArt {
         val app = ctx.applicationContext
@@ -157,17 +152,10 @@ object WidgetUpdater {
     }
 
     private fun baseArt(app: Context, snap: Snapshot?): WidgetArt {
-        return when (snap?.character) {
-            "none" -> NoArt
-            "custom" -> {
-                val f = java.io.File(app.filesDir, "widget_art/custom.png")
-                val cached = customArt
-                if (cached != null && cached.stamp == f.lastModified()) cached
-                else CustomArt(f).also { customArt = it }
-            }
-            "ds", "tr" -> packArt.getOrPut(snap.character) { ResArt(app, "${snap.character}_") }
-            else -> bundledArt ?: ResArt(app).also { bundledArt = it }
-        }
+        if (snap?.character != "custom") return NoArt
+        val f = java.io.File(app.filesDir, "widget_art/custom.png")
+        val cached = customArt
+        return if (cached != null && cached.stamp == f.lastModified()) cached else CustomArt(f).also { customArt = it }
     }
 
     private fun open(ctx: Context): PendingIntent? {

@@ -1,3 +1,4 @@
+import '../utils/leave_plan.dart';
 import 'package:flutter/material.dart';
 import '../widgets/nexus_app_bar.dart';
 import 'package:flutter/services.dart';
@@ -45,38 +46,31 @@ class _AcademicCalendarScreenState extends ConsumerState<AcademicCalendarScreen>
   @override
   void initState() {
     super.initState();
-    final auth = ref.read(authProvider);
-    final user = auth.username;
-    final semId = auth.activeSemesterId ?? '';
-    final cacheKey = 'academic_calendar_${semId}_$_selectedClassGroup';
-    final mem = StorageService.getMemoryCache('calendar', username: user, semesterId: semId) ??
-        StorageService.getMemoryCache('academic_calendar', username: user, semesterId: semId) ??
-        StorageService.getMemoryCache('academic_calendar_permanent', username: user) ??
-        StorageService.getMemoryCache('academic_calendar_permanent') ??
-        StorageService.getMemoryCache(cacheKey, username: user, semesterId: semId);
-    if (mem is Map<String, dynamic> && mem.isNotEmpty) {
-      _cachedData = Map<String, dynamic>.from(mem);
-    }
     _loadFromDiskEarly();
     _fetchCalendar();
   }
 
-  Future<void> _loadFromDiskEarly() async {
+  /// The last calendar VTOP really sent for this semester, or null.
+  Future<Map<String, dynamic>?> _saved() async {
     final auth = ref.read(authProvider);
     final user = auth.username;
     final semId = auth.activeSemesterId ?? '';
-    final cacheKey = 'academic_calendar_${semId}_$_selectedClassGroup';
-
-    final disk = await StorageService.getCache('calendar', username: user, semesterId: semId) ??
-        await StorageService.getCache('academic_calendar', username: user, semesterId: semId) ??
-        await StorageService.getCache('academic_calendar_permanent', username: user) ??
-        await StorageService.getCache('academic_calendar_permanent') ??
-        await StorageService.getCache('academic_calendar') ??
-        await StorageService.getCache(cacheKey, username: user, semesterId: semId);
-
-    if (disk is Map<String, dynamic> && disk.isNotEmpty && mounted && _cachedData == null) {
-      setState(() => _cachedData = Map<String, dynamic>.from(disk));
+    final lookups = [
+      () => StorageService.getCache('academic_calendar', username: user, semesterId: semId),
+      () => StorageService.getCache('calendar', username: user, semesterId: semId),
+      () => StorageService.getCache('academic_calendar_permanent', username: user),
+      () => StorageService.getCache('academic_calendar_permanent'),
+    ];
+    for (final look in lookups) {
+      final data = await look();
+      if (data is Map && isVtopCalendar(data, semId)) return Map<String, dynamic>.from(data);
     }
+    return null;
+  }
+
+  Future<void> _loadFromDiskEarly() async {
+    final saved = await _saved();
+    if (saved != null && mounted && _cachedData == null) setState(() => _cachedData = saved);
   }
 
   @override
@@ -120,32 +114,16 @@ class _AcademicCalendarScreenState extends ConsumerState<AcademicCalendarScreen>
     }
   }
 
+  /// VTOP's calendar, or the saved copy of it. Nothing is ever made up: when there is neither,
+  /// the error reaches the screen.
   Future<Map<String, dynamic>> _getCalendarData({bool forceRefresh = false}) async {
     final auth = ref.read(authProvider);
     final user = auth.username;
     final semId = auth.activeSemesterId ?? '';
-    final cacheKey = 'academic_calendar_${semId}_$_selectedClassGroup';
-
     if (!forceRefresh) {
-      final mem = StorageService.getMemoryCache('calendar', username: user, semesterId: semId) ??
-          StorageService.getMemoryCache('academic_calendar', username: user, semesterId: semId) ??
-          StorageService.getMemoryCache('academic_calendar_permanent', username: user) ??
-          StorageService.getMemoryCache('academic_calendar_permanent') ??
-          StorageService.getMemoryCache(cacheKey, username: user, semesterId: semId);
-      if (mem is Map<String, dynamic> && mem.isNotEmpty) {
-        return mem;
-      }
-      final disk = await StorageService.getCache('calendar', username: user, semesterId: semId) ??
-          await StorageService.getCache('academic_calendar', username: user, semesterId: semId) ??
-          await StorageService.getCache('academic_calendar_permanent', username: user) ??
-          await StorageService.getCache('academic_calendar_permanent') ??
-          await StorageService.getCache('academic_calendar') ??
-          await StorageService.getCache(cacheKey, username: user, semesterId: semId);
-      if (disk is Map<String, dynamic> && disk.isNotEmpty) {
-        return disk;
-      }
+      final saved = await _saved();
+      if (saved != null) return saved;
     }
-
     try {
       final fresh = await apiService.fetchAcademicCalendar(
         username: auth.username ?? '',
@@ -153,101 +131,16 @@ class _AcademicCalendarScreenState extends ConsumerState<AcademicCalendarScreen>
         semSubId: semId,
         classGroupId: _selectedClassGroup,
       );
-
       if (fresh.isNotEmpty) {
-        await StorageService.setCache('calendar', fresh, username: user, semesterId: semId);
         await StorageService.setCache('academic_calendar', fresh, username: user, semesterId: semId);
-        await StorageService.setCache(cacheKey, fresh, username: user, semesterId: semId);
-        await StorageService.setCache('academic_calendar_permanent', fresh, username: user);
-        await StorageService.setCache('academic_calendar_permanent', fresh);
-        return fresh;
       }
+      return fresh;
     } catch (e) {
-      debugPrint('AcademicCalendarScreen: Fetch failed ($e). Checking cache...');
-      final fallback = StorageService.getMemoryCache('calendar', username: user, semesterId: semId) ??
-          StorageService.getMemoryCache('academic_calendar', username: user, semesterId: semId) ??
-          StorageService.getMemoryCache('academic_calendar_permanent', username: user) ??
-          StorageService.getMemoryCache('academic_calendar_permanent') ??
-          StorageService.getMemoryCache(cacheKey, username: user, semesterId: semId) ??
-          await StorageService.getCache('calendar', username: user, semesterId: semId) ??
-          await StorageService.getCache('academic_calendar', username: user, semesterId: semId) ??
-          await StorageService.getCache('academic_calendar_permanent', username: user) ??
-          await StorageService.getCache('academic_calendar_permanent') ??
-          await StorageService.getCache('academic_calendar') ??
-          await StorageService.getCache(cacheKey, username: user, semesterId: semId);
-      if (fallback is Map<String, dynamic> && fallback.isNotEmpty) {
-        return fallback;
-      }
-      return _generateDefaultCalendar();
+      debugPrint('AcademicCalendarScreen: fetch failed ($e)');
+      final saved = await _saved();
+      if (saved != null && !forceRefresh) return saved;
+      rethrow;
     }
-
-    final fallback = StorageService.getMemoryCache('calendar', username: user, semesterId: semId) ??
-        StorageService.getMemoryCache('academic_calendar', username: user, semesterId: semId) ??
-        StorageService.getMemoryCache('academic_calendar_permanent', username: user) ??
-        StorageService.getMemoryCache('academic_calendar_permanent') ??
-        StorageService.getMemoryCache(cacheKey, username: user, semesterId: semId) ??
-        await StorageService.getCache('calendar', username: user, semesterId: semId) ??
-        await StorageService.getCache('academic_calendar', username: user, semesterId: semId) ??
-        await StorageService.getCache('academic_calendar_permanent', username: user) ??
-        await StorageService.getCache('academic_calendar_permanent') ??
-        await StorageService.getCache('academic_calendar') ??
-        await StorageService.getCache(cacheKey, username: user, semesterId: semId);
-    if (fallback is Map<String, dynamic> && fallback.isNotEmpty) {
-      return fallback;
-    }
-
-    return _generateDefaultCalendar();
-  }
-
-  Map<String, dynamic> _generateDefaultCalendar() {
-    final now = DateTime.now();
-    final currentYear = now.year;
-    final List<Map<String, dynamic>> months = [];
-    final List<Map<String, dynamic>> days = [];
-
-    final monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
-
-    for (int m = 1; m <= 12; m++) {
-      final mName = monthNames[m - 1];
-      final mAbbr = mName.substring(0, 3).toUpperCase();
-      final calDate = '01-$mAbbr-$currentYear';
-      months.add({
-        'label': '$mName $currentYear',
-        'cal_date': calDate,
-      });
-
-      final daysInMonth = DateTime(currentYear, m + 1, 0).day;
-      for (int d = 1; d <= daysInMonth; d++) {
-        final date = DateTime(currentYear, m, d);
-        final dateStr = '$currentYear-${m.toString().padLeft(2, '0')}-${d.toString().padLeft(2, '0')}';
-        final weekdayName = DateFormat('EEEE').format(date);
-        final isSunday = date.weekday == DateTime.sunday;
-        final isSaturday = date.weekday == DateTime.saturday;
-
-        final List<Map<String, dynamic>> events = [];
-        if (isSunday) {
-          events.add({'label': 'Holiday', 'description': 'Sunday Holiday'});
-        } else if (isSaturday) {
-          events.add({'label': 'Holiday', 'description': 'Weekend No Instruction'});
-        } else {
-          final dayOrderNum = ((d % 5) + 1);
-          events.add({'label': 'WorkingDay', 'description': 'Instructional Day - Order $dayOrderNum'});
-        }
-
-        days.add({
-          'date': dateStr,
-          'weekday': weekdayName,
-          'events': events,
-        });
-      }
-    }
-
-    final defaultData = {'months': months, 'days': days};
-    StorageService.setCache('academic_calendar_permanent', defaultData);
-    return defaultData;
   }
 
   @override
